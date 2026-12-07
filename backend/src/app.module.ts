@@ -40,6 +40,8 @@ import { ResponseInterceptor } from './common/response.interceptor';
       // Bulutli baza SSL talab qiladi: DB_SSL=true yoki URL'da sslmode=require
       ssl: process.env.DB_SSL === 'true' || /sslmode=require/.test(process.env.DATABASE_URL ?? '') ? { rejectUnauthorized: true } : false,
       autoLoadEntities: true,
+      // Serverless: har funksiya nusxasi kichik pool ochadi (Neon ulanishlari tugab qolmasin)
+      ...(process.env.DB_POOL_MAX ? { extra: { max: +process.env.DB_POOL_MAX } } : {}),
       // Sxema avtomatik sinxronlanadi (eski bazada ham ishlaydi). Qat'iy migration kerak bo'lsa:
       // DB_SYNCHRONIZE=false va RUN_MIGRATIONS=true qo'ying.
       synchronize: process.env.DB_SYNCHRONIZE !== 'false',

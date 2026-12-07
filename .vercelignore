@@ -1,0 +1,11 @@
+node_modules
+**/node_modules
+coverage
+**/coverage
+content-export
+backend/uploads
+backups
+.env
+.env.*
+!.env.example
+.github

@@ -27,12 +27,14 @@ export class SeedService implements OnModuleInit, OnApplicationBootstrap {
   ) {}
 
   async onModuleInit() {
+    if (process.env.DISABLE_SEED === 'true') return; // serverless: katalog tayyor yuklangan, har sovuq startda tekshirmaymiz
     await this.purgeGeneratedCovers();
     await this.seedBooks();
   }
 
   /** Hamma modul tayyor bo'lgach: qo'shimcha tillar, ijara narxlari, haqiqiy muqovalar (fonda) */
   async onApplicationBootstrap() {
+    if (process.env.DISABLE_SEED === 'true') return;
     await this.seedExtraBooks();
     await this.seedRentalDefaults();
     if (process.env.DISABLE_REAL_COVERS === 'true') return;

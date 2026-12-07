@@ -2,11 +2,13 @@
 // Ishlatish (backend papkasidan, kalitlar muhit o'zgaruvchisida, fayllarga yo'l argument):
 //   cd backend && R2_ENDPOINT=... R2_BUCKET=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... \
 //     node ../scripts/upload-content-to-r2.mjs ../content-export
-import { HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { createRequire } from 'node:module';
 import { createReadStream } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 
+// Paket backend/node_modules da: joriy papkadan (cd backend) izlanadi
+const { HeadObjectCommand, PutObjectCommand, S3Client } = createRequire(join(process.cwd(), 'package.json'))('@aws-sdk/client-s3');
 const { R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY } = process.env;
 const dir = process.argv[2];
 if (!dir || !R2_ENDPOINT || !R2_BUCKET || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY) {
@@ -14,7 +16,7 @@ if (!dir || !R2_ENDPOINT || !R2_BUCKET || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS
   process.exit(1);
 }
 const MIME = { '.pdf': 'application/pdf', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.html': 'text/html; charset=utf-8' };
-const s3 = new S3Client({ region: 'auto', endpoint: R2_ENDPOINT, credentials: { accessKeyId: R2_ACCESS_KEY_ID, secretAccessKey: R2_SECRET_ACCESS_KEY } });
+const s3 = new S3Client({ region: process.env.R2_REGION || 'auto', requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED', endpoint: R2_ENDPOINT, credentials: { accessKeyId: R2_ACCESS_KEY_ID, secretAccessKey: R2_SECRET_ACCESS_KEY } });
 
 const exists = async (Key, size) => {
   try { return (await s3.send(new HeadObjectCommand({ Bucket: R2_BUCKET, Key }))).ContentLength === size; } catch { return false; }

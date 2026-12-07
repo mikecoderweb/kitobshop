@@ -23,8 +23,11 @@ export function safeKey(name: string): boolean {
 let client: S3Client | null = null;
 function s3(): S3Client {
   return (client ??= new S3Client({
-    region: 'auto',
+    region: process.env.R2_REGION || 'auto', // R2: 'auto'; Backblaze B2: masalan 'us-east-005'
     endpoint: process.env.R2_ENDPOINT,
+    // Yangi SDK default'da qo'shimcha checksum yuboradi — B2/R2 ba'zan rad etadi
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
     credentials: { accessKeyId: process.env.R2_ACCESS_KEY_ID!, secretAccessKey: process.env.R2_SECRET_ACCESS_KEY! },
   }));
 }
