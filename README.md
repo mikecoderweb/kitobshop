@@ -1,5 +1,56 @@
 # KitobShop
 
+Online book store and rental platform: e-books, audiobooks, an in-browser reader, reading streaks and shelves, and an admin panel. Over 500 books, free to read.
+
+**Live demo:** https://kitobshop-tau.vercel.app
+
+![KitobShop home page](docs/screenshot.jpg)
+
+## Features
+
+- Catalog of 500+ books in Uzbek, English, Russian and Turkish, with search suggestions and filters
+- E-books (PDF), audiobooks and interactive books, read or played in the browser; offline reading
+- Reading progress, notes, reading streaks, and "read later" / "finished" shelves synced to the account
+- Rental requests with admin approval; notifications
+- Admin panel: books, categories, requests, CSV import, reading statistics
+- Light and dark theme, three interface languages (Uzbek, Russian, English), installable PWA
+
+## Security
+
+Rate limiting and brute-force lockout, short-lived token revocation, strict Content-Security-Policy and other headers, file signature checks on uploads, password policy, and a production config guard that refuses to start with weak secrets. Details and known limits: [SECURITY.md](SECURITY.md).
+
+## Stack
+
+- **Frontend:** React 18, Vite, custom i18n
+- **Backend:** NestJS 10, TypeScript, TypeORM, JWT, Throttler, Helmet
+- **Data:** PostgreSQL (Neon in production), book files in S3-compatible storage (Backblaze B2)
+- **Tests:** Jest and Testing Library, about 820 tests
+- **Hosting:** Vercel (frontend and serverless API); Docker Compose with nginx for local and self-hosted use
+
+## Run locally
+
+```bash
+cp .env.example .env      # set JWT_SECRET and ADMIN_PASSWORD
+docker compose up --build
+```
+
+Site: http://localhost:8080. The `.env` file is never committed; use `scripts/gen-secrets.sh` to generate strong production secrets.
+
+## Tests
+
+```bash
+cd backend && npm ci && npm test
+cd frontend && npm ci && npm test
+```
+
+## Notes
+
+Book covers are shown for demonstration. All books are free to read in this demo; prices are intentionally hidden.
+
+---
+
+# O'zbekcha hujjat
+
 NestJS + PostgreSQL + React, hammasi Docker'da.
 
 ## Ishga tushirish
