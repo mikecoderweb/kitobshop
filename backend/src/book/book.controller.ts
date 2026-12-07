@@ -6,8 +6,9 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { contentUpload, CONTENT_DIR, CONTENT_RULES } from '../common/content-upload';
+import { streamFromR2, whereIs } from '../common/content-store';
 import { rmSync } from 'fs';
-import { extname, join } from 'path';
+import { basename, extname, join } from 'path';
 import { coverUpload } from '../common/cover-upload';
 import { Roles } from '../common/roles.decorator';
 import { CreateBookDto, UpdateBookDto } from './book.dto';
@@ -55,6 +56,8 @@ export class BookController {
     res.setHeader('Cache-Control', 'private, no-store');
     // Interaktiv HTML: skriptlar ishlaydi, lekin sayt cookie/token/storage'ga kira olmaydi
     if (path.toLowerCase().endsWith('.html')) res.setHeader('Content-Security-Policy', 'sandbox allow-scripts');
+    // Fayl diskda bo'lmasa va R2 sozlangan bo'lsa — bulutdan oqim qilamiz (hosting'da disk doimiy emas)
+    if (whereIs(path, basename(path)) === 'r2') return streamFromR2(basename(path), req.headers.range, res);
     res.sendFile(path, { headers: { 'Content-Disposition': 'inline' } });
   }
 
