@@ -10,3 +10,4 @@ backups/
 .DS_Store
 .vercel
 content-export/
+.env*
