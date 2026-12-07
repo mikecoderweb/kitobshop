@@ -11,7 +11,7 @@ export function configProblems(env: NodeJS.ProcessEnv = process.env): string[] {
   if (WEAK_ADMIN_PASSWORDS.includes(env.ADMIN_PASSWORD ?? '') || (env.ADMIN_PASSWORD ?? '').length < 10) {
     problems.push("ADMIN_PASSWORD standart yoki qisqa (kamida 10 belgi) — almashtiring");
   }
-  if (WEAK_DB_PASSWORDS.includes(env.DB_PASSWORD ?? '')) {
+  if (!env.DATABASE_URL && WEAK_DB_PASSWORDS.includes(env.DB_PASSWORD ?? '')) {
     problems.push("DB_PASSWORD standart (kitob123) — almashtiring");
   }
   // Parolni tiklash xatidagi havola shu manzilga boradi: https bo'lmasa token ochiq tarmoqda ketadi, bo'sh bo'lsa localhost'ga

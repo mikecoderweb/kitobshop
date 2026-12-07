@@ -27,11 +27,18 @@ import { ResponseInterceptor } from './common/response.interceptor';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: Number(process.env.RATE_LIMIT) || 300 }]),
     TypeOrmModule.forRoot({
       type: 'postgres',
-      host: process.env.DB_HOST || 'localhost',
-      port: +(process.env.DB_PORT || 5432),
-      username: process.env.DB_USER || 'kitob',
-      password: process.env.DB_PASSWORD || 'kitob123',
-      database: process.env.DB_NAME || 'kitobshop',
+      // Bulutli baza (Neon va h.k.): DATABASE_URL berilsa shu ishlatiladi, aks holda DB_* qiymatlari
+      ...(process.env.DATABASE_URL
+        ? { url: process.env.DATABASE_URL }
+        : {
+            host: process.env.DB_HOST || 'localhost',
+            port: +(process.env.DB_PORT || 5432),
+            username: process.env.DB_USER || 'kitob',
+            password: process.env.DB_PASSWORD || 'kitob123',
+            database: process.env.DB_NAME || 'kitobshop',
+          }),
+      // Bulutli baza SSL talab qiladi: DB_SSL=true yoki URL'da sslmode=require
+      ssl: process.env.DB_SSL === 'true' || /sslmode=require/.test(process.env.DATABASE_URL ?? '') ? { rejectUnauthorized: true } : false,
       autoLoadEntities: true,
       // Sxema avtomatik sinxronlanadi (eski bazada ham ishlaydi). Qat'iy migration kerak bo'lsa:
       // DB_SYNCHRONIZE=false va RUN_MIGRATIONS=true qo'ying.

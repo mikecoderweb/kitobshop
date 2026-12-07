@@ -30,6 +30,8 @@ describe('config-guard — yangi tekshiruvlar', () => {
   it("standart DB paroli, http APP_URL va qisqa admin paroli topiladi", () => {
     expect(configProblems({ ...good, DB_PASSWORD: 'kitob123' }).join()).toMatch(/DB_PASSWORD/);
     expect(configProblems({ ...good, DB_PASSWORD: undefined }).join()).toMatch(/DB_PASSWORD/);
+    // DATABASE_URL berilsa (bulutli baza) alohida DB_PASSWORD talab qilinmaydi
+    expect(configProblems({ ...good, DB_PASSWORD: undefined, DATABASE_URL: 'postgres://u:p@h/db?sslmode=require' })).toEqual([]);
     expect(configProblems({ ...good, APP_URL: 'http://kitob.uz' }).join()).toMatch(/APP_URL/);
     expect(configProblems({ ...good, APP_URL: '' }).join()).toMatch(/APP_URL/);
     expect(configProblems({ ...good, ADMIN_PASSWORD: 'Ab1!xy' }).join()).toMatch(/ADMIN_PASSWORD/);
