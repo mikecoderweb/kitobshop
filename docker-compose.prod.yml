@@ -1,0 +1,63 @@
+# Serverda ishlatiladigan variant: tayyor image'larni GHCR dan oladi (build qilmaydi).
+# Serverda .env fayl yarating (DB_PASSWORD, JWT_SECRET, ADMIN_PASSWORD ni o'zgartiring!), so'ng:
+#   REGISTRY_OWNER=<github-nomingiz> docker compose -f docker-compose.prod.yml up -d
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-kitob}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD ni .env da belgilang}
+      POSTGRES_DB: ${DB_NAME:-kitobshop}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-kitob} -d ${DB_NAME:-kitobshop}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    image: ghcr.io/${REGISTRY_OWNER:?REGISTRY_OWNER ni belgilang}/kitobshop-backend:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-kitob}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME:-kitobshop}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET ni .env da belgilang}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD ni .env da belgilang}
+      DB_SYNCHRONIZE: ${DB_SYNCHRONIZE:-true}
+      NODE_ENV: production            # zaif JWT_SECRET / ADMIN_PASSWORD bilan ishga tushmaydi
+      APP_URL: ${APP_URL:?APP_URL ni .env da belgilang (parolni tiklash havolasi uchun)}
+      SMTP_URL: ${SMTP_URL:-}         # bo'sh bo'lsa xatlar yuborilmaydi, faqat logga yoziladi
+      MAIL_FROM: ${MAIL_FROM:-}
+      CORS_ORIGIN: ${APP_URL}
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    volumes:
+      - uploads:/app/uploads
+      - content:/app/content   # raqamli kitob fayllari (ochiq emas)
+
+  frontend:
+    image: ghcr.io/${REGISTRY_OWNER}/kitobshop-frontend:latest
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${WEB_PORT:-80}:80"
+
+volumes:
+  pgdata:
+  uploads:
+  content:

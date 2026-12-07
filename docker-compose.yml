@@ -1,0 +1,70 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-kitob}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-kitob123}
+      POSTGRES_DB: ${DB_NAME:-kitobshop}
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:-5433}:5432"   # faqat shu kompyuterdan (127.0.0.1): bazaga internetdan kirib bo'lmaydi
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-kitob} -d ${DB_NAME:-kitobshop}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-kitob}
+      DB_PASSWORD: ${DB_PASSWORD:-kitob123}
+      DB_NAME: ${DB_NAME:-kitobshop}
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      DB_SYNCHRONIZE: ${DB_SYNCHRONIZE:-true}
+      # true = internetdan haqiqiy muqova yuklamaydi (CI va oflayn muhit uchun)
+      DISABLE_REAL_COVERS: ${DISABLE_REAL_COVERS:-false}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin12345}
+      APP_URL: ${APP_URL:-http://localhost:8080}   # parolni tiklash havolasi shu manzilga yuboriladi
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      NODE_ENV: ${NODE_ENV:-development}
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+      ENABLE_SWAGGER: ${ENABLE_SWAGGER:-}
+      ALLOW_WEAK_SECRETS: ${ALLOW_WEAK_SECRETS:-}
+    volumes:
+      - uploads:/app/uploads
+      - content:/app/content   # raqamli kitob fayllari (ochiq emas)
+    ports:
+      - "127.0.0.1:${API_PORT:-3000}:3000"   # faqat shu kompyuterdan: tashqi trafik nginx (frontend) orqali, uning himoyasidan o'tadi
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      - backend
+    ports:
+      - "${WEB_PORT:-8080}:80"
+
+volumes:
+  pgdata:
+  uploads:
+  content:

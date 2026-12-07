@@ -1,0 +1,7 @@
+import { ApiProperty, PartialType } from '@nestjs/swagger';
+import { IsNotEmpty, IsString } from 'class-validator';
+
+export class CreateCategoryDto {
+  @ApiProperty({ example: 'Badiiy adabiyot' }) @IsString() @IsNotEmpty() name: string;
+}
+export class UpdateCategoryDto extends PartialType(CreateCategoryDto) {}
