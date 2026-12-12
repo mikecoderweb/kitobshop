@@ -60,7 +60,7 @@ export default function Login({ onLogin }) {
         <p>{t("“Kitob — qo'lingizdagi tush.”")}</p>
         <ul>
           <li><Icon name="book" size={18} /> {t("Minglab kitoblar")}</li>
-          <li><Icon name="cal" size={18} /> {t("Qulay ijara: 7, 14 yoki 30 kun")}</li>
+          <li><Icon name="cal" size={18} /> {t("Akkaunt oching — hammasi tekin, admin tasdig'i shart emas")}</li>
           <li><Icon name="shield" size={18} /> {t("Xavfsiz va ishonchli xizmat")}</li>
         </ul>
       </div>

@@ -1,4 +1,4 @@
-import { Injectable, OnApplicationBootstrap, OnModuleInit, Optional } from '@nestjs/common';
+import { Injectable, OnApplicationBootstrap, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
@@ -6,7 +6,6 @@ import { IsNull, Like, Or, Repository } from 'typeorm';
 import { Book } from '../book/book.entity';
 import { Category } from '../category/category.entity';
 import { UPLOADS_DIR } from '../common/cover-upload';
-import { RentalOption } from '../rental/rental-option.entity';
 import { findRealCover, FetchLike } from './real-cover';
 import { BOOKS, CATEGORIES, EXTRA_BOOKS, ORIGINALS } from './seed-data';
 
@@ -23,7 +22,6 @@ export class SeedService implements OnModuleInit, OnApplicationBootstrap {
   constructor(
     @InjectRepository(Category) private cats: Repository<Category>,
     @InjectRepository(Book) private books: Repository<Book>,
-    @Optional() @InjectRepository(RentalOption) private options?: Repository<RentalOption>,
   ) {}
 
   async onModuleInit() {
@@ -32,11 +30,10 @@ export class SeedService implements OnModuleInit, OnApplicationBootstrap {
     await this.seedBooks();
   }
 
-  /** Hamma modul tayyor bo'lgach: qo'shimcha tillar, ijara narxlari, haqiqiy muqovalar (fonda) */
+  /** Hamma modul tayyor bo'lgach: qo'shimcha tillar, haqiqiy muqovalar (fonda) */
   async onApplicationBootstrap() {
     if (process.env.DISABLE_SEED === 'true') return;
     await this.seedExtraBooks();
-    await this.seedRentalDefaults();
     if (process.env.DISABLE_REAL_COVERS === 'true') return;
     this.upgradeCovers().catch((e) => console.error('Muqova yangilash xatosi:', e?.message ?? e));
   }
@@ -112,27 +109,6 @@ export class SeedService implements OnModuleInit, OnApplicationBootstrap {
   coverQuery(b: Book): [string, string] | null {
     if (ORIGINALS[b.title]) return ORIGINALS[b.title];
     return SEED_TITLES.has(b.title) ? [b.title, b.author] : null;
-  }
-
-  /** Ijara bo'limi bo'sh qolmasligi uchun: seed qog'oz kitoblarga 7/14/30 kunlik narx va nusxalar */
-  private async seedRentalDefaults() {
-    if (!this.options) return;
-    const withOptions = new Set((await this.options.find()).map((o) => o.bookId));
-    const missing = (await this.books.find()).filter(
-      (b) => !withOptions.has(b.id) && SEED_TITLES.has(b.title) && (b.format ?? 'physical') === 'physical',
-    );
-    if (!missing.length) return;
-    const rows: RentalOption[] = [];
-    for (const b of missing) {
-      const base = Number(b.price) || 0;
-      for (const [days, k] of [[7, 0.4], [14, 0.6], [30, 0.85]] as const) {
-        rows.push(this.options.create({ bookId: b.id, days, price: Math.max(1000, Math.round((base * k) / 1000) * 1000) }));
-      }
-      if (!b.availableCopies) b.availableCopies = 3;
-    }
-    await this.books.save(missing);
-    await this.options.save(rows);
-    console.log(`Seed: ${missing.length} ta kitobga ijara narxlari qo'shildi`);
   }
 
   /** Bo'sh bazaga kategoriyalar va top kitoblar (muqovasiz). Mavjud kitobni qayta yozmaydi. */

@@ -13,7 +13,7 @@ const goodNet = jest.fn(async (url: string) => ({
 }));
 const deadNet = jest.fn().mockRejectedValue(new Error("internet yo'q"));
 
-function setup(opts: { existingTitles?: string[]; withOptions?: boolean } = {}) {
+function setup(opts: { existingTitles?: string[] } = {}) {
   const existing = new Set(opts.existingTitles ?? []);
   let id = 100;
   const cats = {
@@ -29,13 +29,8 @@ function setup(opts: { existingTitles?: string[]; withOptions?: boolean } = {}) 
     update: jest.fn().mockResolvedValue(undefined),
     query: jest.fn().mockResolvedValue([[], 0]),
   };
-  const options = {
-    find: jest.fn().mockResolvedValue([]),
-    create: jest.fn((o) => ({ ...o })),
-    save: jest.fn(async (r) => r),
-  };
-  const service = new SeedService(cats as any, books as any, opts.withOptions ? (options as any) : undefined);
-  return { cats, books, options, service };
+  const service = new SeedService(cats as any, books as any);
+  return { cats, books, service };
 }
 
 const envBackup = { ...process.env };
@@ -156,20 +151,5 @@ describe('SeedService.coverQuery', () => {
     const { service } = setup();
     const [t, a] = EXTRA_BOOKS[0];
     expect(service.coverQuery({ title: t, author: a } as any)).not.toBeNull();
-  });
-});
-
-describe('SeedService ijara standarti', () => {
-  it("qog'oz seed kitoblarga 7/14/30 kunlik narx va nusxa; raqamli kitobga tegmaydi", async () => {
-    const { books, options, service } = setup({ withOptions: true });
-    books.find.mockResolvedValue([
-      { id: 1, title: BOOKS[0][0], price: 100000, availableCopies: 0, format: 'physical' },
-      { id: 2, title: BOOKS[1][0], price: 100000, availableCopies: 0, format: 'ebook' },
-      { id: 3, title: 'Mening kitobim', price: 100000, availableCopies: 0, format: 'physical' },
-    ]);
-    await (service as any).seedRentalDefaults();
-    const rows = options.save.mock.calls[0][0];
-    expect(rows.map((r: any) => r.bookId).sort()).toEqual([1, 1, 1]);
-    expect(rows.map((r: any) => r.days)).toEqual([7, 14, 30]);
   });
 });

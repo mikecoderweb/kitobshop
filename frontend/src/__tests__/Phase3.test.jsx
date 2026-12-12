@@ -1,39 +1,30 @@
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen } from '@testing-library/react';
 import AdminOverview from '../AdminOverview.jsx';
-import { bodyOf, callsTo, fail, mockApi } from './helpers.js';
+import { fail, mockApi } from './helpers.js';
 
 describe('Admin — boshqaruv paneli', () => {
   const routes = (extra = {}) => ({
-    'GET /analytics': {
-      totalUsers: 12, activeRentals: 3, rentalRevenue: 20000, orderRevenue: 80000,
-      mostRented: [], mostPurchased: [{ bookId: 1, title: 'Kitob X', count: 4 }], mostPopular: [],
-    },
-    'GET /order': [{ id: 1, customer_name: 'Ali', book: { title: 'Kitob X' }, paymentStatus: 'paid', createdAt: '2026-01-01T00:00:00Z' }],
-    'GET /rental?status=pending': [{ id: 9, days: 14, price: 5000, book: { title: 'Kitob Y' }, user: { username: 'vali' } }],
-    'GET /analytics/daily?days=14': [{ day: '2026-01-01', orders: 1, rentals: 2 }],
-    'POST /rental/9/reject': { id: 9, status: 'cancelled' },
+    'GET /analytics': { totalUsers: 12, mostPopular: [{ bookId: 2, title: 'Kitob Y', count: 3 }] },
+    'GET /analytics/reading': { readers: 7, readers7d: 4, notes: 9, later: 1, done: 2, topRead: [{ bookId: 1, title: 'Kitob X', count: 6 }], topRated: [], formats: [] },
     ...extra,
   });
 
-  it("KPI, top kitob, buyurtma va ijara so'rovlari chiqadi", async () => {
+  it("KPI va top kitoblar chiqadi; ijara/buyurtma ko'rsatkichlari yo'q", async () => {
     mockApi(routes());
-    render(<AdminOverview />);
+    const { container } = render(<AdminOverview />);
 
     expect(await screen.findByText('Foydalanuvchilar')).toBeInTheDocument();
     expect(screen.getByText('12')).toBeInTheDocument();
-    expect(screen.getAllByText('Kitob X').length).toBeGreaterThan(0);
-    expect(screen.getByText('Ali')).toBeInTheDocument();
+    expect(screen.getByText("O'quvchilar")).toBeInTheDocument();
+    expect(screen.getByText('Kitob X')).toBeInTheDocument();
     expect(screen.getByText('Kitob Y')).toBeInTheDocument();
+    expect(container).not.toHaveTextContent(/ijara|buyurtma/i);
   });
 
-  it("'Rad etish' ijara so'rovini rad etadi (POST /rental/:id/reject)", async () => {
-    const user = userEvent.setup();
-    const fetchMock = mockApi(routes());
+  it("o'qish statistikasi yuklanmasa ham panel ochiladi", async () => {
+    mockApi(routes({ 'GET /analytics/reading': fail(500, 'xato') }));
     render(<AdminOverview />);
-    await user.click(await screen.findByRole('button', { name: 'Rad etish' }));
-
-    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/rental/9/reject')).toHaveLength(1));
+    expect(await screen.findByText('Foydalanuvchilar')).toBeInTheDocument();
   });
 
   it("xato bo'lsa xabar chiqadi", async () => {

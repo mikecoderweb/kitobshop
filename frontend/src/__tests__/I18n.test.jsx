@@ -16,7 +16,7 @@ describe('i18n — interfeys tili', () => {
   it("til almashsa tarjima o'zgaradi va localStorage'ga yoziladi", () => {
     act(() => setUiLang('en'));
     expect(getUiLang()).toBe('en');
-    expect(t('nav.orders', 'Xaridlarim')).toBe('My purchases');
+    expect(t('nav.orders', 'Mening kitoblarim')).toBe('My books');
     expect(localStorage.getItem('ui_lang')).toBe('en');
     act(() => setUiLang('ru'));
     expect(t('store.top', 'Top kitoblar')).toBe('Топ книги');
@@ -50,27 +50,25 @@ describe("Do'kon — tur filtri va til", () => {
     render(<Store q="" view="books" />);
     await screen.findByRole('button', { name: 'Sinov matni haqida batafsil' });
     expect(document.querySelector('.fmt-interactive')).not.toBeNull();
-    expect(document.querySelectorAll('.fmt-tag').length).toBe(4);
+    expect(document.querySelectorAll('.fmt-tag').length).toBe(3); // qog'oz kitob do'konda ko'rinmaydi
   });
 });
 
-describe('Xaridlarim — sotib olingan raqamli kitobni o\'qish', () => {
-  it("to'langan e-book uchun 'O'qish' tugmasi; bosilsa o'quvchi ochiladi", async () => {
+describe("Mening kitoblarim — o'qilgan raqamli kitobni qayta ochish", () => {
+  it("javondagi e-book uchun 'O'qish' tugmasi; bosilsa o'quvchi ochiladi", async () => {
     localStorage.setItem('token', 't');
     localStorage.setItem('user', JSON.stringify({ id: 7, username: 'ali', role: 'user' }));
+    localStorage.setItem('reader:9', JSON.stringify({ page: 3, at: Date.now() }));
     const pdf = { ok: true, status: 200, json: async () => ({}), blob: async () => new Blob(['%PDF'], { type: 'application/pdf' }) };
     const fetchMock = mockApi({
-      'GET /order/mine': [{
-        id: 1, quantity: 1, status: 'new', paymentStatus: 'paid', total: 120000, createdAt: '2026-12-05T10:00:00Z',
-        book: { id: 9, title: 'Yulduzli tunlar', format: 'ebook', coverUrl: '/uploads/covers/9.jpg', contentFile: 'x.pdf' },
-      }],
+      'GET /book': [{ id: 9, title: 'Yulduzli tunlar', author: 'A', format: 'ebook', coverUrl: '/uploads/covers/9.jpg', contentFile: 'x.pdf' }],
       'GET /book/9/content': pdf,
     });
     const user = userEvent.setup();
     render(<Account tab="orders" embedded />);
     await user.click(await screen.findByRole('button', { name: /Yulduzli tunlar — O'qish/ }));
     // javondan tanlangach o'qish darrov boshlanadi
-    expect((await screen.findByTitle("Yulduzli tunlar — o'qish")).getAttribute('src')).toMatch(/^blob:fake#page=1/);
-    expect(callsTo(fetchMock, 'GET', '/order/mine').length).toBeGreaterThan(0);
+    expect((await screen.findByTitle("Yulduzli tunlar — o'qish")).getAttribute('src')).toMatch(/^blob:fake#page=/);
+    expect(callsTo(fetchMock, 'GET', '/order/mine')).toHaveLength(0);
   });
 });

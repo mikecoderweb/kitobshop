@@ -6,7 +6,7 @@ function make(books: any[], rows: any[] | null) {
   const repo: any = { find: jest.fn().mockResolvedValue(books) };
   const qb: any = { select: jest.fn().mockReturnThis(), addSelect: jest.fn().mockReturnThis(), where: jest.fn().mockReturnThis(), groupBy: jest.fn().mockReturnThis(), getRawMany: jest.fn().mockResolvedValue(rows) };
   const reviews: any = rows === null ? undefined : { createQueryBuilder: jest.fn().mockReturnValue(qb) };
-  return { svc: new BookService(repo, {} as any, reviews), qb };
+  return { svc: new BookService(repo, reviews), qb };
 }
 
 describe('BookService — reyting', () => {

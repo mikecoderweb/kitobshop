@@ -1,13 +1,12 @@
-import { ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { join } from 'path';
-import { Not, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { BadRequestException } from '@nestjs/common';
 import { Category } from '../category/category.entity';
 import { MAX_IMPORT, cleanRow, dupKey, norm, type ImportRow } from './book-import';
 import { BaseService } from '../common/base.service';
 import { CONTENT_DIR } from '../common/content-upload';
-import { Order } from '../order/order.entity';
 import { Review } from '../review/review.entity';
 import { Book, BookFormat } from './book.entity';
 import { isListed } from './book.listing';
@@ -16,7 +15,6 @@ import { isListed } from './book.listing';
 export class BookService extends BaseService<Book> {
   constructor(
     @InjectRepository(Book) repo: Repository<Book>,
-    @InjectRepository(Order) private orders: Repository<Order>,
     @Optional() @InjectRepository(Review) private reviews?: Repository<Review>,
     @Optional() @InjectRepository(Category) private categories?: Repository<Category>,
   ) { super(repo, ['category']); }
@@ -51,24 +49,19 @@ export class BookService extends BaseService<Book> {
     return b;
   }
 
-  /** Foydalanuvchi raqamli kitobni ochishi mumkinmi: admin — ha; boshqalar — to'langan buyurtma bo'lsa */
-  async owns(userId: number, bookId: number): Promise<boolean> {
-    return (await this.orders.count({ where: { userId, bookId, paymentStatus: 'paid', status: Not('cancelled') } })) > 0;
-  }
-
-  async access(id: number, user: { sub: number; role: string }) {
+  /**
+   * Raqamli kitobni ochish: akkaunt ochib tizimga kirgan HAR BIR foydalanuvchi o'qiy oladi
+   * (to'lov yoki admin tasdig'i yo'q). Mehmon uchun yo'llar @Roles('admin', 'user') bilan yopilgan.
+   */
+  async access(id: number, _user: { sub: number; role: string }) {
     const b = await this.findOne(id);
-    const owned = user.role === 'admin' || (await this.owns(user.sub, id));
-    return { format: b.format as BookFormat, hasFile: !!b.contentFile, owned, listed: isListed(b) };
+    return { format: b.format as BookFormat, hasFile: !!b.contentFile, owned: true, listed: isListed(b) };
   }
 
-  /** Raqamli fayl yo'li — faqat egasi yoki admin uchun */
-  async contentPath(id: number, user: { sub: number; role: string }): Promise<string> {
+  /** Raqamli fayl yo'li (chaqiruvchi tizimga kirgan bo'lishi shart) */
+  async contentPath(id: number, _user: { sub: number; role: string }): Promise<string> {
     const b = await this.findOne(id);
     if (!b.contentFile) throw new NotFoundException('Bu kitob uchun fayl yuklanmagan');
-    if (!(user.role === 'admin' || (await this.owns(user.sub, id)))) {
-      throw new ForbiddenException("Kitobni ochish uchun avval sotib oling. To'lov tasdiqlangach o'qish mumkin bo'ladi.");
-    }
     return join(CONTENT_DIR, b.contentFile);
   }
 

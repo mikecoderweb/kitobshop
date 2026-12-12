@@ -6,13 +6,11 @@ import { HealthController } from './health/health.controller';
 import { AuthModule } from './auth/auth.module';
 import { CategoryModule } from './category/category.module';
 import { BookModule } from './book/book.module';
-import { OrderModule } from './order/order.module';
 import { SeedModule } from './seed/seed.module';
 import { ProfileModule } from './profile/profile.module';
 import { WishlistModule } from './wishlist/wishlist.module';
 import { NotificationModule } from './notification/notification.module';
 import { DashboardModule } from './dashboard/dashboard.module';
-import { RentalModule } from './rental/rental.module';
 import { ReviewModule } from './review/review.module';
 import { UserAdminModule } from './user-admin/user-admin.module';
 import { AnalyticsModule } from './analytics/analytics.module';
@@ -57,13 +55,11 @@ import { ResponseInterceptor } from './common/response.interceptor';
     AuthModule,
     CategoryModule,
     BookModule,
-    OrderModule,
     SeedModule,
     ProfileModule,
     WishlistModule,
     NotificationModule,
     DashboardModule,
-    RentalModule,
     ReviewModule,
     UserAdminModule,
     AnalyticsModule,

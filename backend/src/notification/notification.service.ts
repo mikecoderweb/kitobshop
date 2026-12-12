@@ -36,7 +36,7 @@ export class NotificationService {
     return { updated: res.affected ?? 0 };
   }
 
-  /** Boshqa modullar (buyurtma, ijara) shu metodni chaqiradi. */
+  /** Boshqa modullar shu metodni chaqiradi. */
   async notify(userIds: number[], n: { title: string; body: string; type?: string; email?: boolean }) {
     if (!userIds.length) return 0;
     const rows = userIds.map((userId) => this.repo.create({ userId, title: n.title, body: n.body, type: n.type ?? 'system' }));

@@ -2,10 +2,9 @@ import {
   ConflictException, Injectable, NotFoundException, BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { Book } from '../book/book.entity';
-import { Order } from '../order/order.entity';
-import { Rental } from '../rental/rental.entity';
+import { ReadingProgress } from '../reading/reading.entity';
 import { CreateReviewDto, UpdateReviewDto } from './review.dto';
 import { REVIEW_STATUSES, Review } from './review.entity';
 
@@ -30,8 +29,7 @@ export class ReviewService {
   constructor(
     @InjectRepository(Review) private reviews: Repository<Review>,
     @InjectRepository(Book) private books: Repository<Book>,
-    @InjectRepository(Order) private orders: Repository<Order>,
-    @InjectRepository(Rental) private rentals: Repository<Rental>,
+    @InjectRepository(ReadingProgress) private progress: Repository<ReadingProgress>,
   ) {}
 
   /** Kitobning ko'rinadigan sharhlari + o'rtacha baho va soni. */
@@ -64,7 +62,7 @@ export class ReviewService {
     if (await this.reviews.existsBy({ userId, bookId: dto.bookId })) {
       throw new ConflictException('Siz bu kitobga allaqachon sharh yozgansiz');
     }
-    const verified = await this.hasPurchaseOrRental(userId, dto.bookId);
+    const verified = await this.hasRead(userId, dto.bookId);
     try {
       const saved = await this.reviews.save(this.reviews.create({
         userId, bookId: dto.bookId, rating: dto.rating, body: dto.body?.trim() || null, verified,
@@ -108,9 +106,8 @@ export class ReviewService {
     return view(await this.reviews.findOneByOrFail({ id }));
   }
 
-  /** Sotib olgan (to'langan buyurtma) yoki ijaraga olgan (faol/qaytarilgan) foydalanuvchi. */
-  private async hasPurchaseOrRental(userId: number, bookId: number) {
-    if (await this.orders.existsBy({ userId, bookId, paymentStatus: 'paid' })) return true;
-    return this.rentals.existsBy({ userId, bookId, status: In(['active', 'returned']) });
+  /** Kitobni o'qishni boshlagan foydalanuvchi (o'qish joyi saqlangan) — sharh "tasdiqlangan" bo'ladi. */
+  private async hasRead(userId: number, bookId: number) {
+    return this.progress.existsBy({ userId, bookId });
   }
 }

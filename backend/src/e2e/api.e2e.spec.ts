@@ -18,9 +18,6 @@ import { CategoryService } from '../category/category.service';
 import { UPLOADS_DIR } from '../common/cover-upload';
 import { ResponseInterceptor } from '../common/response.interceptor';
 import { RolesGuard } from '../common/roles.guard';
-import { OrderController } from '../order/order.controller';
-import { Order } from '../order/order.entity';
-import { OrderService } from '../order/order.service';
 import { NotificationService } from '../notification/notification.service';
 
 /**
@@ -65,12 +62,11 @@ beforeEach(async () => {
 
   const moduleRef = await Test.createTestingModule({
     imports: [JwtModule.register({ secret: 'test-secret', signOptions: { expiresIn: '1d' } })],
-    controllers: [BookController, CategoryController, OrderController, AuthController],
+    controllers: [BookController, CategoryController, AuthController],
     providers: [
-      BookService, CategoryService, OrderService, AuthService,
+      BookService, CategoryService, AuthService,
       { provide: getRepositoryToken(Book), useValue: books },
       { provide: getRepositoryToken(Category), useValue: cats },
-      { provide: getRepositoryToken(Order), useValue: orders },
       { provide: getRepositoryToken(User), useValue: users },
       { provide: NotificationService, useValue: { notify: jest.fn() } },
       { provide: APP_GUARD, useClass: RolesGuard },
@@ -278,49 +274,6 @@ describe('Kategoriyalar', () => {
 
   it("POST /category — nom yuborilmasa 400", async () => {
     await request(app.getHttpServer()).post('/api/v1/category').set(bearer(adminToken)).send({}).expect(400);
-  });
-});
-
-describe('Buyurtmalar', () => {
-  const valid = { customer_name: 'Ali', quantity: 2, bookId: 1 };
-
-  it("POST /order — tokensiz, har kim buyurtma bera oladi", async () => {
-    books.findOneBy.mockResolvedValue({ id: 1, title: 'Kitob', price: 45000, coverUrl: '/uploads/covers/k.jpg', format: 'physical' });
-
-    const res = await request(app.getHttpServer()).post('/api/v1/order').send(valid).expect(201);
-
-    expect(res.body.data).toMatchObject({ id: 10, customer_name: 'Ali', quantity: 2, bookId: 1 });
-    expect(orders.save).toHaveBeenCalled();
-  });
-
-  it("POST /order — mavjud bo'lmagan kitob uchun 404", async () => {
-    books.findOneBy.mockResolvedValue(null);
-
-    const res = await request(app.getHttpServer()).post('/api/v1/order').send(valid).expect(404);
-
-    expect(res.body.message).toBe('Kitob topilmadi');
-    expect(orders.save).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ['quantity 0', { ...valid, quantity: 0 }],
-    ['quantity manfiy', { ...valid, quantity: -1 }],
-    ['quantity kasr', { ...valid, quantity: 1.5 }],
-    ['ism yo\'q', { quantity: 1, bookId: 1 }],
-    ['bookId yo\'q', { customer_name: 'Ali', quantity: 1 }],
-  ])("POST /order — noto'g'ri ma'lumot (%s) — 400", async (_label, body) => {
-    await request(app.getHttpServer()).post('/api/v1/order').send(body).expect(400);
-    expect(orders.save).not.toHaveBeenCalled();
-  });
-
-  it('GET /order — faqat admin ko\'radi', async () => {
-    orders.find.mockResolvedValue([{ id: 1, customer_name: 'Ali' }]);
-
-    await request(app.getHttpServer()).get('/api/v1/order').expect(401);
-    await request(app.getHttpServer()).get('/api/v1/order').set(bearer(userToken)).expect(403);
-    const res = await request(app.getHttpServer()).get('/api/v1/order').set(bearer(adminToken)).expect(200);
-
-    expect(res.body.data).toEqual([{ id: 1, customer_name: 'Ali' }]);
   });
 });
 

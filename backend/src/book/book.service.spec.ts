@@ -1,8 +1,7 @@
-import { Not } from 'typeorm';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { BookService } from './book.service';
 
-function setup(paidOrders = 0) {
+function setup() {
   const repo = {
     find: jest.fn().mockResolvedValue([]),
     findOne: jest.fn(),
@@ -11,8 +10,7 @@ function setup(paidOrders = 0) {
     update: jest.fn(),
     delete: jest.fn(),
   };
-  const orders = { count: jest.fn().mockResolvedValue(paidOrders) };
-  return { repo, orders, service: new BookService(repo as any, orders as any) };
+  return { repo, service: new BookService(repo as any) };
 }
 
 const real = (over: any = {}) => ({ id: 1, title: 'A', coverUrl: '/uploads/covers/a.jpg', format: 'physical', contentFile: null, ...over });
@@ -83,28 +81,27 @@ describe('BookService', () => {
   });
 
   describe('raqamli kontent', () => {
-    it("admin har doim ochadi; oddiy foydalanuvchi to'lovsiz ocholmaydi", async () => {
-      const { repo, service } = setup(0);
+    it("akkaunt ochgan foydalanuvchi to'lov/admin tasdig'isiz faylni oladi", async () => {
+      const { repo, service } = setup();
       repo.findOne.mockResolvedValue(real({ format: 'ebook', contentFile: 'k.pdf' }));
       await expect(service.contentPath(1, { sub: 9, role: 'admin' })).resolves.toMatch(/k\.pdf$/);
-      await expect(service.contentPath(1, { sub: 9, role: 'user' })).rejects.toThrow(ForbiddenException);
+      await expect(service.contentPath(1, { sub: 9, role: 'user' })).resolves.toMatch(/k\.pdf$/);
     });
 
-    it("to'langan buyurtmasi bor foydalanuvchi faylni oladi", async () => {
-      const { repo, orders, service } = setup(1);
+    it("access(): oddiy foydalanuvchi uchun owned=true", async () => {
+      const { repo, service } = setup();
       repo.findOne.mockResolvedValue(real({ format: 'audiobook', contentFile: 'a.mp3' }));
-      await expect(service.contentPath(1, { sub: 5, role: 'user' })).resolves.toMatch(/a\.mp3$/);
-      expect(orders.count).toHaveBeenCalledWith({ where: { userId: 5, bookId: 1, paymentStatus: 'paid', status: Not('cancelled') } });
+      await expect(service.access(1, { sub: 5, role: 'user' })).resolves.toMatchObject({ owned: true, hasFile: true });
     });
 
     it("fayli yuklanmagan kitob uchun 404", async () => {
-      const { repo, service } = setup(1);
+      const { repo, service } = setup();
       repo.findOne.mockResolvedValue(real({ format: 'ebook', contentFile: null }));
       await expect(service.contentPath(1, { sub: 5, role: 'user' })).rejects.toThrow(NotFoundException);
     });
 
     it("access — egasi uchun owned=true, hasFile va format qaytaradi", async () => {
-      const { repo, service } = setup(1);
+      const { repo, service } = setup();
       repo.findOne.mockResolvedValue(real({ format: 'ebook', contentFile: 'k.pdf' }));
       await expect(service.access(1, { sub: 5, role: 'user' })).resolves.toEqual({
         format: 'ebook', hasFile: true, owned: true, listed: true,

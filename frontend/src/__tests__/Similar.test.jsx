@@ -4,7 +4,7 @@ import Store from '../Store.jsx';
 import { byRating, similarBooks } from '../similar.js';
 import { CATS, mockApi } from './helpers.js';
 
-const mk = (id, title, extra = {}) => ({ id, title, author: 'X', price: 1, coverUrl: `/u/${id}.png`, language: 'uz', availableCopies: 1, format: 'physical', categoryId: 1, category: CATS[0], ...extra });
+const mk = (id, title, extra = {}) => ({ id, title, author: 'X', price: 1, coverUrl: `/u/${id}.png`, language: 'uz', availableCopies: 1, format: 'ebook', contentFile: 'f.pdf', categoryId: 1, category: CATS[0], ...extra });
 
 describe('similarBooks', () => {
   const base = mk(1, 'Asosiy', { author: 'Qodiriy' });

@@ -22,7 +22,7 @@ const SORTS = {
   rating: ['Reyting bo\'yicha', byRating],
   az: ['Nomi bo\'yicha', (a, b) => a.title.localeCompare(b.title, 'uz')],
 };
-const TITLES = { books: 'Barcha kitoblar', rent: 'Ijaraga kitoblar', favs: 'Sevimlilar' };
+const TITLES = { books: 'Barcha kitoblar', favs: 'Sevimlilar' };
 
 const localFavs = () => { try { return JSON.parse(localStorage.getItem('favs')) || []; } catch { return []; } };
 
@@ -64,7 +64,7 @@ export default function Store({ q = '', openBook = null, view = 'home', setView 
     Promise.all([api('/book'), api('/category')])
       // himoya: soxta (.svg) yoki sotuvga tayyor bo'lmagan kitob hech qayerda chiqmasin
       .then(([b, c]) => {
-        const shown = b.filter(isShown);
+        const shown = b.filter((x) => isShown(x) && isDigitalBook(x)); // faqat onlayn o'qiladigan kitoblar
         setBooks(shown); setCats(c);
         // Havola orqali kelgan bo'lsa (?book=ID), shu kitob darrov ochiladi
         const want = Number(initial.get('book'));
@@ -156,7 +156,7 @@ export default function Store({ q = '', openBook = null, view = 'home', setView 
       && (!cat || b.categoryId === cat)
       && (!lang || (b.language || 'uz') === lang)
       && (view !== 'favs' || favs.includes(b.id))
-      && (view !== 'rent' || (!isDigitalBook(b) && (b.availableCopies ?? 0) > 0)));
+    );
     const t = norm(q).trim();
     const order = sort;
     // Qidiruvda va saralash tanlanmagan bo'lsa — mosligi bo'yicha tartib (searchBooks tartibi saqlanadi)
@@ -354,7 +354,7 @@ export default function Store({ q = '', openBook = null, view = 'home', setView 
             <p className="msg">
               {view === 'favs' ? t("Hali kitob saqlamadingiz. Kitob yonidagi ♡ tugmasini bosing.")
                 : searching ? `"${q}" bo'yicha hech narsa topilmadi. Boshqa so'z yoki muallif nomini yozib ko'ring.`
-                : view === 'rent' ? t("Hozircha ijaraga kitob yo'q.") : t("Bu bo'limda hali kitob yo'q.")}
+                : t("Bu bo'limda hali kitob yo'q.")}
             </p>
           ) : (
             <Grid items={list.slice(0, limit)} favBtn={favBtn} onOpen={(b) => setOpen({ book: b })} onBuy={(b) => setOpen({ book: b, mode: 'buy' })} />
@@ -373,7 +373,7 @@ export default function Store({ q = '', openBook = null, view = 'home', setView 
           similar={similarBooks(books, open.book)} onPickSimilar={(b) => setOpen({ book: b })}
           book={open.book} startMode={open.mode} fav={favs.includes(open.book.id)} onFav={() => toggleFav(open.book.id)}
           onClose={() => setOpen(null)} onNeedLogin={onNeedLogin}
-          onOrdered={(m) => { setOpen(null); setToast(m); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          
         />
       )}
     </>
@@ -406,7 +406,7 @@ function BookCard({ b, rail = false, favBtn, onOpen, onBuy }) {
       <p className="author">{b.author}</p>
       <div className="book-foot">
         <b className="price free">{t("Tekin")}{b.rating != null && <span className="rate" title={`${b.reviewCount} ${t('sharh')}`}> ★ {b.rating.toFixed(1)}</span>}</b>
-        <button className="cart-btn" aria-label={`Sotib olish: ${b.title}`} onClick={() => onBuy(b)}><Icon name="cart" size={16} /></button>
+        <button className="cart-btn" aria-label={`O'qish: ${b.title}`} onClick={() => onOpen(b)}><Icon name="book" size={16} /></button>
       </div>
     </article>
   );
@@ -425,20 +425,10 @@ function KindChips({ kind, setKind }) {
   );
 }
 
-function BookDialog({ similar = [], onPickSimilar = () => {}, book, startMode, fav, onFav, onClose, onOrdered, onNeedLogin }) {
-  const digital = isDigitalBook(book);
+function BookDialog({ similar = [], onPickSimilar = () => {}, book, fav, onFav, onClose, onNeedLogin }) {
   const fmt = formatOf(book);
-  const [name, setName] = useState(auth.user?.username ?? '');
-  const [qty, setQty] = useState(1);
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [opts, setOpts] = useState([]);
-  const [optId, setOptId] = useState('');
-  const [mode, setMode] = useState(digital ? 'buy' : (startMode || 'rent'));
-  const [rentErr, setRentErr] = useState('');
-  const [loadingOpts, setLoadingOpts] = useState(!digital);
-  const [access, setAccess] = useState(null);   // { owned } — raqamli kitobni ochish huquqi
-  const [pending, setPending] = useState(false); // to'lanmagan buyurtma bormi
+  const [access, setAccess] = useState(null);   // { owned } — akkaunt ochgan foydalanuvchi har doim o'qiy oladi
+  const [accessErr, setAccessErr] = useState(false);
 
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
@@ -447,61 +437,15 @@ function BookDialog({ similar = [], onPickSimilar = () => {}, book, startMode, f
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
   }, [onClose]);
 
-  // Ijara muddatlari faqat qog'oz kitob uchun
+  // Kirgan foydalanuvchi uchun ochish huquqini tekshiramiz
   useEffect(() => {
-    if (digital) return;
+    if (!auth.token) return;
     let live = true;
-    api(`/rental/options?bookId=${book.id}`)
-      .then((o) => {
-        if (!live) return;
-        setOpts(o); setOptId(o[0]?.id ?? '');
-        if (!o.length) setMode('buy');
-        setLoadingOpts(false);
-      })
-      .catch(() => { if (live) { setMode('buy'); setLoadingOpts(false); } });
+    api(`/book/${book.id}/access`)
+      .then((a) => live && setAccess(a))
+      .catch(() => live && setAccessErr(true));
     return () => { live = false; };
-  }, [book.id, digital]);
-
-  // Raqamli kitob: ochish huquqi va to'lanmagan buyurtma holati
-  useEffect(() => {
-    if (!digital || !auth.token) return;
-    let live = true;
-    Promise.all([api(`/book/${book.id}/access`), api('/order/mine')])
-      .then(([a, orders]) => {
-        if (!live) return;
-        setAccess(a);
-        setPending(orders.some((o) => o.bookId === book.id && o.paymentStatus === 'unpaid' && o.status !== 'cancelled'));
-      })
-      .catch(() => live && setAccess({ owned: false }));
-    return () => { live = false; };
-  }, [book.id, digital]);
-
-  const copies = book.availableCopies ?? 0;
-  const canRent = !digital && opts.length > 0;
-  const opt = opts.find((o) => String(o.id) === String(optId));
-
-  // Kirgan foydalanuvchi buyurtmasi hisobiga bog'lanadi; mehmon oddiy yo'l bilan buyurtma beradi (faqat qog'oz)
-  const buy = async (e) => {
-    e.preventDefault();
-    if (digital && !auth.token) return onNeedLogin();
-    setBusy(true); setErr('');
-    try {
-      const q = digital ? 1 : qty;
-      await api(auth.token ? '/order/mine' : '/order', { method: 'POST', body: { customer_name: name, quantity: q, bookId: book.id } });
-      onOrdered(digital
-        ? `So'rov yuborildi: ${book.title}. Admin tasdiqlagach kitob ochiladi.`
-        : `So'rov yuborildi: ${book.title} × ${q}. Admin tasdiqlaydi.`);
-    } catch (e2) { setErr(e2.message); setBusy(false); }
-  };
-
-  const rent = async () => {
-    if (!auth.token) return onNeedLogin();
-    setBusy(true); setRentErr('');
-    try {
-      await api('/rental', { method: 'POST', body: { bookId: book.id, optionId: Number(optId) } });
-      onOrdered(`Ijara so'rovi yuborildi: ${book.title}. To'lov tasdiqlangach ijara faollashadi.`);
-    } catch (e2) { setRentErr(e2.message); setBusy(false); }
-  };
+  }, [book.id]);
 
   const [shared, setShared] = useState(false);
   const share = async () => {
@@ -510,49 +454,19 @@ function BookDialog({ similar = [], onPickSimilar = () => {}, book, startMode, f
     setShared(true); setTimeout(() => setShared(false), 2000);
   };
 
-  const buyForm = (
-    <form onSubmit={buy} className="buy-form">
-      <div className="price-line"><b className="big-price free">{t("Tekin")}</b></div>
-      <label>{t('dlg.name', t("Ismingiz"))}
-        <input value={name} onChange={(e) => setName(e.target.value)} required autoFocus={startMode === 'buy'} />
-      </label>
-      {!digital && (
-        <div className="qty">
-          <span>{t("Soni")}</span>
-          <button type="button" className="btn" onClick={() => setQty(Math.max(1, qty - 1))} aria-label={t("Kamaytirish")}><Icon name="minus" size={16} /></button>
-          <output>{qty}</output>
-          <button type="button" className="btn" onClick={() => setQty(qty + 1)} aria-label={t("Ko'paytirish")}><Icon name="plus" size={16} /></button>
-        </div>
-      )}
-      <p className="msg">{t("So'rovni admin tasdiqlaydi.")}</p>
-      {err && <p className="err" role="alert">{err}</p>}
-      <button className="btn primary wide cta" disabled={busy}><Icon name="cart" size={20} /> {busy ? 'Yuborilmoqda…' : t("Buyurtma berish")} <Icon name="chevr" size={18} /></button>
-    </form>
-  );
-
-  const digitalBlock = access?.owned ? (
-    <DigitalReader book={book} />
-  ) : !auth.token ? (
+  const readLabel = fmt === 'audiobook' ? t("Akkaunt ochib, tinglash") : t("Akkaunt ochib, o'qish");
+  const digitalBlock = !auth.token ? (
     <div className="buy-form">
       <div className="price-line"><b className="big-price free">{t("Tekin")}</b></div>
-      <p className="msg">{t('dlg.digitalLogin', t("Raqamli kitobni sotib olish uchun tizimga kiring."))}</p>
-      <button type="button" className="btn primary wide cta" onClick={onNeedLogin}>{t("Kirish")}</button>
+      <p className="msg">{t('dlg.digitalLogin', t("Kitobni o'qish uchun akkaunt oching yoki tizimga kiring. Admin tasdig'i shart emas."))}</p>
+      <button type="button" className="btn primary wide cta" onClick={onNeedLogin}><Icon name="book" size={20} /> {readLabel} <Icon name="chevr" size={18} /></button>
     </div>
+  ) : access?.owned ? (
+    <DigitalReader book={book} />
+  ) : accessErr ? (
+    <p className="err" role="alert">{t("Kitobni ochib bo'lmadi. Sahifani yangilab ko'ring.")}</p>
   ) : (
-    <form onSubmit={buy} className="buy-form">
-      <div className="price-line"><b className="big-price free">{t("Tekin")}</b></div>
-      <p className="msg">{pending
-        ? t("Buyurtmangiz qabul qilingan. To'lov tasdiqlangach kitob shu yerda ochiladi.")
-        : fmt === 'interactive' ? t("Sotib olgach interaktiv kitob shu yerda ochiladi.")
-        : fmt === 'audiobook' ? t("Sotib olgach audioni shu yerda tinglaysiz.") : t("Sotib olgach kitobni shu yerda PDF ko'rinishida o'qiysiz.")}</p>
-      <label>{t('dlg.name', t("Ismingiz"))}
-        <input value={name} onChange={(e) => setName(e.target.value)} required />
-      </label>
-      {err && <p className="err" role="alert">{err}</p>}
-      <button className="btn primary wide cta" disabled={busy || pending}>
-        <Icon name="cart" size={20} /> {busy ? 'Yuborilmoqda…' : pending ? t("To'lov kutilmoqda") : t("Sotib olish")} <Icon name="chevr" size={18} />
-      </button>
-    </form>
+    <p className="msg" aria-busy="true">{t('dlg.loading', 'Yuklanmoqda…')}</p>
   );
 
   return (
@@ -567,53 +481,16 @@ function BookDialog({ similar = [], onPickSimilar = () => {}, book, startMode, f
             <div><Icon name="globe" size={22} /><dt>{t('dlg.lang', 'Til')}</dt><dd>{langName(book.language || 'uz')}</dd></div>
             <div><Icon name="user" size={22} /><dt>{t('dlg.author', t("Muallif"))}</dt><dd>{book.author}</dd></div>
             <div><Icon name="book" size={22} /><dt>{t('dlg.type', t("Turi"))}</dt><dd>{t(`fmt.${fmt}`, FORMATS[fmt])}</dd></div>
-            {!digital && <div><Icon name="book" size={22} /><dt>{t('dlg.copies', t("Ijara uchun nusxalar"))}</dt><dd>{copies} ta</dd></div>}
             <div><Icon name="bag" size={22} /><dt>{t('dlg.price', t("Narxi"))}</dt><dd>{t("Tekin")}</dd></div>
           </dl>
           <div className="brand-tile"><BookMark size={36} /><div><strong>KitobShop</strong><small>{t("Bilim bilan yuksaling!")}</small></div></div>
         </div>
 
         <div className="dlg-right">
-          {!digital && (
-            <div className="mode-tabs" role="tablist">
-              {canRent && <button role="tab" aria-selected={mode === 'rent'} className={mode === 'rent' ? 'on' : ''} onClick={() => setMode('rent')}><Icon name="cal" size={16} /> {t("Ijaraga olish")}</button>}
-              <button role="tab" aria-selected={mode === 'buy'} className={mode === 'buy' ? 'on' : ''} onClick={() => setMode('buy')}><Icon name="bag" size={16} /> {t("Sotib olish")}</button>
-            </div>
-          )}
           <h2 id="dlg-t">{book.title}</h2>
           <p className="dlg-author"><Icon name="user" size={20} />{book.author}</p>
 
-          {digital ? digitalBlock : loadingOpts && mode === 'rent' ? (
-            <p className="msg" aria-busy="true">{t('dlg.loading', 'Yuklanmoqda…')}</p>
-          ) : mode === 'rent' && canRent ? (
-            <>
-              <div className="price-line">
-                <b className="big-price free">{t("Tekin")}</b>
-              </div>
-              <div className="info-box"><Icon name="clock" size={24} /><div>
-                <strong>Ijara muddati: {opts.map((o) => o.days).join(', ')} kun</strong>
-                <small>{t("O'zingizga qulay muddatni tanlang")}</small></div></div>
-              <h3 className="sub-h"><Icon name="cal" size={18} /> {t("Ijara muddati")}</h3>
-              <div className="opt-row" role="radiogroup" aria-label={t("Ijara muddati")}>
-                {opts.map((o) => (
-                  <button key={o.id} type="button" role="radio" aria-checked={String(o.id) === String(optId)}
-                    className={`opt${String(o.id) === String(optId) ? ' on' : ''}`} onClick={() => setOptId(o.id)}>
-                    <span className="opt-days">{String(o.id) === String(optId) && <Icon name="check" size={16} className="tick" />}{o.days} kun</span>
-                  </button>
-                ))}
-              </div>
-              <div className="sum">
-                <div><Icon name="clock" size={18} /><span>{t("Muddat")}</span><b>{opt?.days ?? 0} kun</b></div>
-                <div className="total-row"><span>{t("Ijara")}</span><b>{t("Tekin")}</b></div>
-              </div>
-              {copies <= 0 && <p className="msg">{t("Hozircha mavjud emas.")}</p>}
-              {rentErr && <p className="err" role="alert">{rentErr}</p>}
-              {!auth.token && <p className="msg">{t("Ijaraga olish uchun tizimga kiring.")}</p>}
-              <button type="button" className="btn primary wide cta" disabled={busy || !optId || copies <= 0} onClick={rent}>
-                <Icon name="cart" size={20} /> {busy ? 'Yuborilmoqda…' : auth.token ? t("Ijaraga olish") : t("Ijaraga olish uchun kirish")} <Icon name="chevr" size={18} />
-              </button>
-            </>
-          ) : buyForm}
+          {digitalBlock}
 
           <button type="button" className="btn soft wide" onClick={share}>
             <Icon name="arrow" size={16} /> {shared ? t("Havola nusxalandi") : t("Ulashish")}

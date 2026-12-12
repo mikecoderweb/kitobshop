@@ -1,7 +1,7 @@
 {
-  "name": "KitobShop — kitob do'koni va ijara",
+  "name": "KitobShop — onlayn kitob o'qish",
   "short_name": "KitobShop",
-  "description": "Kitob sotib olish, ijaraga olish, e-kitob va audiokitoblar.",
+  "description": "Akkaunt oching — e-kitob va audiokitoblarni o'qing va tinglang.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

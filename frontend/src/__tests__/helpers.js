@@ -47,7 +47,7 @@ export const CATS = [
 ];
 
 export const BOOKS = [
-  { id: 1, title: "O'tkan kunlar", author: 'Abdulla Qodiriy', price: 45000, is_featured: true, categoryId: 1, coverUrl: '/uploads/covers/1.jpg', format: 'physical', category: CATS[0], language: 'uz', availableCopies: 3 },
-  { id: 2, title: 'Mehrobdan chayon', author: 'Abdulla Qodiriy', price: 30000, is_featured: false, categoryId: 1, coverUrl: '/uploads/covers/2.jpg', format: 'physical', category: CATS[0], language: 'uz', availableCopies: 0 },
-  { id: 3, title: 'Toza kod', author: 'Robert Martin', price: 90000, is_featured: true, categoryId: 2, coverUrl: '/uploads/covers/3.jpg', format: 'physical', category: CATS[1], language: 'en', availableCopies: 1 },
+  { id: 1, title: "O'tkan kunlar", author: 'Abdulla Qodiriy', price: 45000, is_featured: true, categoryId: 1, coverUrl: '/uploads/covers/1.jpg', format: 'ebook', contentFile: 'x.pdf', category: CATS[0], language: 'uz', availableCopies: 3 },
+  { id: 2, title: 'Mehrobdan chayon', author: 'Abdulla Qodiriy', price: 30000, is_featured: false, categoryId: 1, coverUrl: '/uploads/covers/2.jpg', format: 'ebook', contentFile: 'x.pdf', category: CATS[0], language: 'uz', availableCopies: 0 },
+  { id: 3, title: 'Toza kod', author: 'Robert Martin', price: 90000, is_featured: true, categoryId: 2, coverUrl: '/uploads/covers/3.jpg', format: 'ebook', contentFile: 'x.pdf', category: CATS[1], language: 'en', availableCopies: 1 },
 ];

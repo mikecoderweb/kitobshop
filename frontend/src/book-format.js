@@ -8,7 +8,7 @@ export const FORMATS = {
 
 /** Filtr tugmalari: '' = hammasi */
 export const KIND_TABS = [
-  ['', 'Barcha turlar'], ['physical', 'Real kitob'], ['ebook', 'E-book (PDF)'], ['audiobook', 'Audiokitob'], ['interactive', 'Interaktiv'],
+  ['', 'Barcha turlar'], ['ebook', 'E-book (PDF)'], ['audiobook', 'Audiokitob'], ['interactive', 'Interaktiv'],
 ];
 
 export const formatOf = (b) => b?.format || 'physical';

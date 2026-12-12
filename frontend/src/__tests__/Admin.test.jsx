@@ -35,13 +35,13 @@ beforeEach(() => {
 afterEach(() => confirmSpy.mockRestore());
 
 describe('Admin — umumiy', () => {
-  it("sarlavha va 12 ta tab bor, standart tab — Boshqaruv paneli", async () => {
+  it("sarlavha va 8 ta tab bor (ijara va buyurtma bo'limlari yo'q), standart tab — Boshqaruv paneli", async () => {
     mockApi(routes());
     render(<Admin />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Admin panel' })).toBeInTheDocument();
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
-      'Boshqaruv paneli', "So'rovlar", 'Kitoblar', 'Import', 'Kategoriyalar', 'Buyurtmalar', 'Ijaralar', 'Ijara narxlari', 'Foydalanuvchilar', 'Sharhlar', "E'lonlar", 'Statistika',
+      'Boshqaruv paneli', 'Kitoblar', 'Import', 'Kategoriyalar', 'Foydalanuvchilar', 'Sharhlar', "E'lonlar", 'Statistika',
     ]);
     expect(screen.getByRole('tab', { name: 'Boshqaruv paneli' })).toHaveAttribute('aria-selected', 'true');
   });
@@ -50,9 +50,9 @@ describe('Admin — umumiy', () => {
     const user = userEvent.setup();
     await renderAdmin();
 
-    await openTab(user, 'Buyurtmalar');
+    await openTab(user, 'Foydalanuvchilar');
 
-    expect(screen.getByRole('tab', { name: 'Buyurtmalar' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Foydalanuvchilar' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: 'Kitoblar' })).toHaveAttribute('aria-selected', 'false');
   });
 });
@@ -94,26 +94,24 @@ describe('Admin — Kitoblar', () => {
 
     await user.type(screen.getByLabelText('Nomi'), 'Yangi');
     await user.type(screen.getByLabelText('Muallif'), 'Muallif');
-    await user.type(screen.getByLabelText("Narxi (so'm)"), '50000');
     await user.click(screen.getByRole('button', { name: "Kitobni qo'shish" }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Avval kategoriyani tanlang.');
     expect(callsTo(fetchMock, 'POST', '/book')).toHaveLength(0);
   });
 
-  it("yangi kitob qo'shadi: narx va categoryId songa aylantiriladi, forma tozalanadi", async () => {
+  it("yangi kitob qo'shadi: narx 0, categoryId songa aylantiriladi, forma tozalanadi", async () => {
     const user = userEvent.setup();
     const fetchMock = await renderAdmin({ 'POST /book': ok({ id: 5 }, 201) });
 
     await user.type(screen.getByLabelText('Nomi'), 'Yangi kitob');
     await user.type(screen.getByLabelText('Muallif'), 'Muallif');
-    await user.type(screen.getByLabelText("Narxi (so'm)"), '50000');
     await user.selectOptions(screen.getByLabelText('Kategoriya'), '1');
     await user.click(screen.getByRole('button', { name: "Kitobni qo'shish" }));
 
     await waitFor(() => expect(callsTo(fetchMock, 'POST', '/book')).toHaveLength(1));
     expect(bodyOf(callsTo(fetchMock, 'POST', '/book')[0])).toEqual({
-      title: 'Yangi kitob', author: 'Muallif', price: 50000, is_featured: true, categoryId: 1, availableCopies: 0, language: 'uz', format: 'physical',
+      title: 'Yangi kitob', author: 'Muallif', price: 0, is_featured: true, categoryId: 1, language: 'uz', format: 'ebook',
     });
     await waitFor(() => expect(screen.getByLabelText('Nomi')).toHaveValue(''));
     expect(callsTo(fetchMock, 'POST', '/book/5/cover')).toHaveLength(0); // rasm tanlanmagan
@@ -130,7 +128,6 @@ describe('Admin — Kitoblar', () => {
 
     await user.type(screen.getByLabelText('Nomi'), 'Yangi kitob');
     await user.type(screen.getByLabelText('Muallif'), 'Muallif');
-    await user.type(screen.getByLabelText("Narxi (so'm)"), '50000');
     await user.selectOptions(screen.getByLabelText('Kategoriya'), '1');
     await user.upload(screen.getByLabelText('Muqova rasmi (jpg, png, webp)'), file);
     await user.click(screen.getByRole('button', { name: "Kitobni qo'shish" }));
@@ -147,7 +144,6 @@ describe('Admin — Kitoblar', () => {
 
     await user.type(screen.getByLabelText('Nomi'), 'Yangi');
     await user.type(screen.getByLabelText('Muallif'), 'M');
-    await user.type(screen.getByLabelText("Narxi (so'm)"), '10');
     await user.selectOptions(screen.getByLabelText('Kategoriya'), '1');
     await user.click(screen.getByRole('button', { name: "Kitobni qo'shish" }));
 
@@ -272,45 +268,12 @@ describe('Admin — Kategoriyalar', () => {
   });
 });
 
-describe('Admin — Buyurtmalar', () => {
-  it("buyurtmalar: mijoz, kitob, soni chiqadi; summa ko'rsatilmaydi", async () => {
-    const user = userEvent.setup();
-    await renderAdmin();
-
-    await openTab(user, 'Buyurtmalar');
-    await waitFor(() => expect(rows()).toHaveLength(3));
-
-    expect(rows()[1]).toHaveTextContent('Ali');
-    expect(rows()[1]).toHaveTextContent("O'tkan kunlar");
-    expect(rows()[1]).not.toHaveTextContent(/so'm/);
-  });
-
-  it("buyurtma bo'lmasa xabar chiqadi", async () => {
-    const user = userEvent.setup();
-    await renderAdmin({ 'GET /order': [] });
-
-    await openTab(user, 'Buyurtmalar');
-
-    expect(await screen.findByText("Hozircha buyurtma yo'q.")).toBeInTheDocument();
-  });
-
-  it("ruxsat bo'lmasa (403) xato xabari chiqadi", async () => {
-    const user = userEvent.setup();
-    await renderAdmin({ 'GET /order': fail(403, "Bu amal uchun ruxsat yo'q") });
-
-    await openTab(user, 'Buyurtmalar');
-
-    expect(await screen.findByRole('alert')).toHaveTextContent("Bu amal uchun ruxsat yo'q");
-  });
-});
-
 describe('Admin — kitob tili', () => {
   it("yangi kitobga boshqa til tanlansa, POST da language yuboriladi", async () => {
     const user = userEvent.setup();
     const fetchMock = await renderAdmin({ 'POST /book': ok({ id: 10 }, 201) });
     await user.type(screen.getByLabelText('Nomi'), 'Clean Code');
     await user.type(screen.getByLabelText('Muallif'), 'Robert Martin');
-    await user.type(screen.getByLabelText("Narxi (so'm)"), '90000');
     await user.selectOptions(screen.getByLabelText('Kategoriya'), '2');
     await user.selectOptions(screen.getByLabelText('Til'), 'en');
     await user.click(screen.getByRole('button', { name: "Kitobni qo'shish" }));

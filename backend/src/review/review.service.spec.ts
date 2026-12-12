@@ -11,9 +11,8 @@ function setup() {
     update: jest.fn().mockResolvedValue({ affected: 1 }),
   };
   const books: any = { existsBy: jest.fn().mockResolvedValue(true) };
-  const orders: any = { existsBy: jest.fn().mockResolvedValue(false) };
-  const rentals: any = { existsBy: jest.fn().mockResolvedValue(false) };
-  return { reviews, books, orders, rentals, service: new ReviewService(reviews, books, orders, rentals) };
+  const progress: any = { existsBy: jest.fn().mockResolvedValue(false) };
+  return { reviews, books, progress, service: new ReviewService(reviews, books, progress) };
 }
 
 describe('ReviewService', () => {
@@ -24,12 +23,12 @@ describe('ReviewService', () => {
     expect(m.reviews.save).not.toHaveBeenCalled();
   });
 
-  it("sotib olmagan foydalanuvchi sharhi verified=false, sotib olgani verified=true", async () => {
+  it("kitobni o'qimagan foydalanuvchi sharhi verified=false, o'qigani verified=true", async () => {
     const m = setup();
     await m.service.create(7, { bookId: 1, rating: 4 });
     expect(m.reviews.save).toHaveBeenLastCalledWith(expect.objectContaining({ verified: false }));
 
-    m.orders.existsBy.mockResolvedValue(true);
+    m.progress.existsBy.mockResolvedValue(true);
     await m.service.create(8, { bookId: 1, rating: 4 });
     expect(m.reviews.save).toHaveBeenLastCalledWith(expect.objectContaining({ verified: true }));
   });

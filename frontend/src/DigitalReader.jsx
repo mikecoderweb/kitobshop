@@ -8,7 +8,7 @@ import { newerProgress, pullReading, pushProgress } from './reading-sync.js';
 import { getOffline, hasOffline, offlineSupported, removeOffline, saveOffline } from './offline.js';
 
 /**
- * Sotib olingan raqamli kitob: PDF (e-book), audio pleer yoki interaktiv HTML.
+ * Raqamli kitob (akkaunt ochgan har bir foydalanuvchi uchun): PDF (e-book), audio pleer yoki interaktiv HTML.
  * Fayl faqat token bilan olinadi. Interaktiv HTML sandbox iframe ichida ochiladi (sayt ma'lumotlariga kirolmaydi).
  */
 export default function DigitalReader({ book, autoStart = false }) {

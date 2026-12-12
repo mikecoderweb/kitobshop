@@ -14,7 +14,7 @@ import { RotatingQuote, QUOTES, quoteText } from './quotes.jsx';
 
 const SIZES = [16, 17.5, 19, 21];
 
-const STORE_VIEWS = ['home', 'books', 'rent', 'favs', 'quotes'];
+const STORE_VIEWS = ['home', 'books', 'favs', 'quotes'];
 
 export default function App() {
   const [page, setPage] = useState(() => {

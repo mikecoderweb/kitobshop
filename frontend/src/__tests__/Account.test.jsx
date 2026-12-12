@@ -165,138 +165,64 @@ describe('Account — bildirishnomalar', () => {
   });
 });
 
-describe('Account — ijaralar', () => {
-  const RENTALS = [
-    { id: 1, status: 'pending', days: 14, price: 5000, remainingDays: null, startAt: null, dueAt: null, book: { title: "O'tkan kunlar" } },
-    { id: 2, status: 'active', days: 7, price: 3000, remainingDays: 3, startAt: '2026-02-01T00:00:00Z', dueAt: '2026-02-08T00:00:00Z', book: { title: 'Toza kod' } },
-    { id: 3, status: 'overdue', days: 7, price: 3000, remainingDays: 0, startAt: '2026-01-01T00:00:00Z', dueAt: '2026-01-08T00:00:00Z', book: { title: 'Mehrobdan chayon' } },
-  ];
+describe("Mening kitoblarim — kitob javoni", () => {
+  const BK = (id, title, format = 'ebook') => ({ id, title, author: 'Muallif', coverUrl: `/c/${id}.jpg`, format, contentFile: 'f' });
+  const user2 = () => { localStorage.setItem('token', 't'); localStorage.setItem('user', JSON.stringify({ id: 2, username: 'ali', role: 'user' })); };
+  const opened = (id, at) => localStorage.setItem(`reader:${id}`, JSON.stringify({ page: 1, at }));
+  beforeEach(() => localStorage.clear());
 
-  it("holatlarni va faol ijaralar uchun qolgan kunlarni ko'rsatadi", async () => {
-    const user = userEvent.setup();
-    mockApi(base({ 'GET /rental/mine': RENTALS }));
-    render(<Account />);
-    await user.click(screen.getByRole('button', { name: 'Ijaralarim' }));
-
-    expect(await screen.findByText('Faol')).toBeInTheDocument();
-    expect(screen.getByText("Muddati o'tgan")).toBeInTheDocument();
-    expect(screen.getByText('Qolgan kunlar: 3')).toBeInTheDocument();
-  });
-
-  it("faqat kutilayotgan ijarani bekor qilish tugmasi bor va u ishlaydi", async () => {
-    const user = userEvent.setup();
-    const fetchMock = mockApi(base({
-      'GET /rental/mine': RENTALS,
-      'POST /rental/1/cancel': { ...RENTALS[0], status: 'cancelled' },
-    }));
-    render(<Account />);
-    await user.click(screen.getByRole('button', { name: 'Ijaralarim' }));
-
-    const cancelButtons = await screen.findAllByRole('button', { name: 'Bekor qilish' });
-    expect(cancelButtons).toHaveLength(1);
-    await user.click(cancelButtons[0]);
-
-    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/rental/1/cancel')).toHaveLength(1));
-    expect(await screen.findByText('Bekor qilingan')).toBeInTheDocument();
-  });
-});
-
-describe('Account — buyurtmalar', () => {
-  const ORDERS = [
-    { id: 1, quantity: 1, total: 45000, status: 'new', paymentStatus: 'paid', createdAt: '2026-01-01T00:00:00Z', book: { title: "O'tkan kunlar" } },
-    { id: 2, quantity: 2, total: 60000, status: 'new', paymentStatus: 'unpaid', createdAt: '2026-01-02T00:00:00Z', book: { title: 'Toza kod' } },
-    { id: 3, quantity: 1, total: 30000, status: 'cancelled', paymentStatus: 'paid', createdAt: '2026-01-03T00:00:00Z', book: { title: 'Mehrobdan chayon' } },
-  ];
-
-  it("faqat to'langan va bekor qilinmagan buyurtmalar 'sotib olingan' bo'limida chiqadi", async () => {
-    const user = userEvent.setup();
-    mockApi(base({ 'GET /order/mine': ORDERS }));
-    render(<Account />);
-    await user.click(screen.getByRole('button', { name: 'Buyurtmalarim' }));
-
-    const heading = await screen.findByRole('heading', { name: 'Sotib olingan kitoblar' });
-    const purchasedList = heading.nextElementSibling;
-    const purchased = within(purchasedList).getAllByRole('listitem');
-    expect(purchased).toHaveLength(1);
-    expect(purchased[0]).toHaveTextContent("O'tkan kunlar");
-    expect(within(purchasedList).queryByText('Toza kod')).not.toBeInTheDocument();
-    expect(screen.getByText("To'lanmagan")).toBeInTheDocument();
-  });
-});
-
-describe('Xaridlarim — kitob javoni', () => {
-  const paid = (id, book, quantity = 1) => ({ id, quantity, status: 'new', paymentStatus: 'paid', total: 1000, createdAt: '2026-01-01T00:00:00Z', book });
-  const BK = (id, title, format = 'physical') => ({ id, title, author: 'Muallif', coverUrl: `/c/${id}.jpg`, format, contentFile: format === 'physical' ? null : 'f' });
-
-  it("bir kitob ikki marta olingan bo'lsa javonda bitta, dona soni qo'shiladi", async () => {
-    localStorage.setItem('token', 't'); localStorage.setItem('user', JSON.stringify({ id: 2, username: 'ali', role: 'user' }));
-    mockApi({ 'GET /order/mine': [paid(1, BK(1, 'Kitob A')), paid(2, BK(1, 'Kitob A'), 2), paid(3, BK(2, 'Kitob B'))] });
+  it("javonda o'qilgan kitoblar chiqadi (buyurtma/to'lov shart emas); o'qilmagani chiqmaydi", async () => {
+    user2();
+    opened(1, 100); opened(2, 200);
+    mockApi({ 'GET /book': [BK(1, 'Kitob A'), BK(2, 'Kitob B'), BK(3, 'Kitob C')] });
     render(<Account tab="orders" setTab={() => {}} embedded />);
     const shelf = await screen.findByRole('region', { name: 'Kitob javonim' });
     expect(within(shelf).getAllByRole('button')).toHaveLength(2);
-    expect(within(shelf).getByRole('button', { name: /Kitob A/ })).toBeInTheDocument();
-    expect(shelf).toHaveTextContent('×3');
+    expect(within(shelf).queryByRole('button', { name: /Kitob C/ })).not.toBeInTheDocument();
   });
 
-  it("qog'oz kitob bosilsa yetkazish haqida eslatma chiqadi, 'Javonga qaytarish' yopadi", async () => {
-    localStorage.setItem('token', 't'); localStorage.setItem('user', JSON.stringify({ id: 2, username: 'ali', role: 'user' }));
-    mockApi({ 'GET /order/mine': [paid(1, BK(1, 'Qog\'oz kitob'))] });
-    const user = userEvent.setup();
+  it("hech narsa o'qilmagan bo'lsa bo'sh javon va xabar", async () => {
+    user2();
+    mockApi({ 'GET /book': [BK(1, 'Kitob A')] });
     render(<Account tab="orders" setTab={() => {}} embedded />);
-    await user.click(await screen.findByRole('button', { name: /Qog'oz kitob — Qog'oz kitob/ }));
-    expect(screen.getByText(/yetkaziladi/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Javonga qaytarish' }));
-    expect(screen.queryByText(/yetkaziladi/)).not.toBeInTheDocument();
-  });
-
-  it("to'langan kitob bo'lmasa bo'sh javon va xabar", async () => {
-    localStorage.setItem('token', 't'); localStorage.setItem('user', JSON.stringify({ id: 2, username: 'ali', role: 'user' }));
-    mockApi({ 'GET /order/mine': [] });
-    render(<Account tab="orders" setTab={() => {}} embedded />);
-    expect(await screen.findByText("Hali sotib olingan kitob yo'q.")).toBeInTheDocument();
+    expect(await screen.findByText("Hali kitob o'qimadingiz. Do'konda istalgan kitobni oching va o'qing.")).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Kitob javonim' })).toBeInTheDocument();
   });
 
   it("raqamli kitob javondan tanlansa fayl darrov yuklanadi (qo'shimcha bosishsiz)", async () => {
-    localStorage.setItem('token', 't'); localStorage.setItem('user', JSON.stringify({ id: 2, username: 'ali', role: 'user' }));
+    user2();
+    opened(7, 100);
     global.URL.createObjectURL = jest.fn(() => 'blob:fake');
     global.URL.revokeObjectURL = jest.fn();
     const pdf = { ok: true, status: 200, json: async () => ({}), blob: async () => new Blob(['%PDF'], { type: 'application/pdf' }) };
-    mockApi({ 'GET /order/mine': [paid(1, BK(7, 'Raqamli', 'ebook'))], 'GET /book/7/content': pdf });
-    const user = userEvent.setup();
+    mockApi({ 'GET /book': [BK(7, 'Raqamli')], 'GET /book/7/content': pdf });
+    const u = userEvent.setup();
     render(<Account tab="orders" setTab={() => {}} embedded />);
-    await user.click(await screen.findByRole('button', { name: /Raqamli — O'qish/ }));
+    await u.click(await screen.findByRole('button', { name: /Raqamli — O'qish/ }));
     expect(await screen.findByTitle("Raqamli — o'qish")).toBeInTheDocument();
-  });
-});
-
-describe('Account — javon sozlamalari va ijara javoni', () => {
-  const paid = (id, title, format, createdAt) => ({ id, status: 'confirmed', paymentStatus: 'paid', quantity: 1, createdAt, book: { id, title, author: 'A', format, coverUrl: '/c.png', contentFile: 'f' } });
-
-  it("ijara javonida faqat faol ijaralar chiqadi, qolgan kunlari bilan", async () => {
-    const user = userEvent.setup();
-    mockApi(base({ 'GET /rental/mine': [
-      { id: 1, status: 'active', days: 7, remainingDays: 3, book: { id: 5, title: 'Toza kod', coverUrl: '/c.png' } },
-      { id: 2, status: 'pending', days: 7, remainingDays: null, book: { id: 6, title: 'Kutilayotgan', coverUrl: '/c.png' } },
-    ] }));
-    render(<Account />);
-    await user.click(screen.getByRole('button', { name: 'Ijaralarim' }));
-    const shelf = await screen.findByRole('region', { name: 'Ijara javonim' });
-    expect(within(shelf).getByRole('img', { name: /Toza kod — 3 kun/ })).toBeInTheDocument();
-    expect(within(shelf).queryByText('Kutilayotgan')).not.toBeInTheDocument();
   });
 
   it("javon turi bo'yicha filtrlanadi va tanlov saqlanadi", async () => {
-    const user = userEvent.setup();
-    mockApi(base({ 'GET /order/mine': [paid(1, 'Kitob A', 'ebook', '2026-01-01'), paid(2, 'Kitob B', 'audiobook', '2026-02-01')] }));
+    user2();
+    opened(1, 100); opened(2, 200);
+    const u = userEvent.setup();
+    mockApi(base({ 'GET /book': [BK(1, 'Kitob A', 'ebook'), BK(2, 'Kitob B', 'audiobook')] }));
     render(<Account />);
-    await user.click(screen.getByRole('button', { name: 'Buyurtmalarim' }));
+    await u.click(screen.getByRole('button', { name: 'Mening kitoblarim' }));
     const shelf = await screen.findByRole('region', { name: 'Kitob javonim' });
     expect(within(shelf).getAllByRole('button')).toHaveLength(2);
-    await user.click(screen.getByRole('button', { name: 'Audiokitob' }));
+    await u.click(screen.getByRole('button', { name: 'Audiokitob' }));
     expect(within(shelf).getAllByRole('button')).toHaveLength(1);
     expect(JSON.parse(localStorage.getItem('shelf:prefs')).kind).toBe('audiobook');
-    await user.click(screen.getByRole('button', { name: 'E-kitob' }));
+    await u.click(screen.getByRole('button', { name: 'E-kitob' }));
     expect(within(shelf).getByRole('button', { name: /Kitob A/ })).toBeInTheDocument();
+  });
+
+  it("hisob menyusida ijara va buyurtma bo'limlari yo'q", async () => {
+    user2();
+    mockApi(base({ 'GET /book': [], 'GET /review/mine': [], 'GET /book/featured': [] }));
+    render(<Account />);
+    expect(screen.queryByRole('button', { name: /Ijaralarim|Buyurtmalarim/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mening kitoblarim' })).toBeInTheDocument();
   });
 });

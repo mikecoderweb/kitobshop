@@ -4,14 +4,12 @@ import Cover from './Cover.jsx';
 import { LANGS } from './lang.js';
 import { FORMATS, isDigitalBook, isShown } from './book-format.js';
 import AdminOverview from './AdminOverview.jsx';
-import AdminRequests from './AdminRequests.jsx';
 import AdminImport from './AdminImport.jsx';
-import { AdminAnnounce, AdminRentalOptions, AdminReviews, AdminRentals, AdminStats, AdminUsers } from './AdminExtras.jsx';
+import { AdminAnnounce, AdminReviews, AdminStats, AdminUsers } from './AdminExtras.jsx';
 
 const TABS = [
-  ['dashboard', 'Boshqaruv paneli'], ['requests', "So'rovlar"],
-  ['book', 'Kitoblar'], ['import', 'Import'], ['category', 'Kategoriyalar'], ['order', 'Buyurtmalar'], ['rentals', 'Ijaralar'],
-  ['options', 'Ijara narxlari'], ['users', 'Foydalanuvchilar'], ['reviews', 'Sharhlar'], ['announce', "E'lonlar"], ['stats', 'Statistika'],
+  ['dashboard', 'Boshqaruv paneli'],
+  ['book', 'Kitoblar'], ['import', 'Import'], ['category', 'Kategoriyalar'], ['users', 'Foydalanuvchilar'], ['reviews', 'Sharhlar'], ['announce', "E'lonlar"], ['stats', 'Statistika'],
 ];
 
 export default function Admin({ tab: tabProp, setTab: setTabProp, embedded = false } = {}) {
@@ -29,13 +27,9 @@ export default function Admin({ tab: tabProp, setTab: setTabProp, embedded = fal
       </div>
       )}
       {tab === 'dashboard' && <AdminOverview />}
-      {tab === 'requests' && <AdminRequests />}
       {tab === 'import' && <AdminImport goBooks={() => setTab('book')} />}
       {tab === 'book' && <Books goCategories={() => setTab('category')} />}
       {tab === 'category' && <Categories />}
-      {tab === 'order' && <Orders />}
-      {tab === 'rentals' && <AdminRentals />}
-      {tab === 'options' && <AdminRentalOptions />}
       {tab === 'users' && <AdminUsers />}
       {tab === 'reviews' && <AdminReviews />}
       {tab === 'announce' && <AdminAnnounce />}
@@ -80,7 +74,7 @@ function Categories() {
   );
 }
 
-const empty = { title: '', author: '', price: '', is_featured: true, categoryId: '', availableCopies: 0, language: 'uz', format: 'physical' };
+const empty = { title: '', author: '', is_featured: true, categoryId: '', language: 'uz', format: 'ebook' };
 const CONTENT_ACCEPT = { ebook: 'application/pdf,.pdf', audiobook: 'audio/mpeg,audio/mp4,audio/ogg,.mp3,.m4a,.ogg', interactive: 'text/html,.html' };
 
 function Books({ goCategories }) {
@@ -97,7 +91,7 @@ function Books({ goCategories }) {
     e.preventDefault();
     if (!f.categoryId) { setErr('Avval kategoriyani tanlang.'); return; }
     run(async () => {
-      const b = await api('/book', { method: 'POST', body: { ...f, price: +f.price, categoryId: +f.categoryId, availableCopies: +f.availableCopies } });
+      const b = await api('/book', { method: 'POST', body: { ...f, price: 0, categoryId: +f.categoryId } });
       if (file) await upload(`/book/${b.id}/cover`, file);
       if (contentFile && isDigitalBook(b)) await upload(`/book/${b.id}/content`, contentFile);
       setF(empty); setFile(null); setContentFile(null); setFileKey(fileKey + 1);
@@ -114,7 +108,6 @@ function Books({ goCategories }) {
         <div className="fields">
           <label>Nomi<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} required /></label>
           <label>Muallif<input value={f.author} onChange={(e) => setF({ ...f, author: e.target.value })} required /></label>
-          <label>Narxi (so'm)<input type="number" min="0" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} required /></label>
           <label>Kategoriya
             <select value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value })}>
               <option value="">Tanlang</option>
@@ -139,7 +132,6 @@ function Books({ goCategories }) {
           <label>Muqova rasmi (jpg, png, webp)
             <input key={fileKey} type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files[0] || null)} />
           </label>
-          <label>Ijara nusxalari (soni)<input type="number" min="0" value={f.availableCopies} onChange={(e) => setF({ ...f, availableCopies: e.target.value })} /></label>
           <label className="check"><input type="checkbox" checked={f.is_featured} onChange={(e) => setF({ ...f, is_featured: e.target.checked })} /> Top kitob</label>
         </div>
         {cats.length === 0 && (
@@ -155,17 +147,12 @@ function Books({ goCategories }) {
       </div>
       <div className="scroll">
         <table>
-          <thead><tr><th>Muqova</th><th>Nomi</th><th>Muallif</th><th>Turi</th><th>Kategoriya</th><th>Til</th><th>Nusxa</th><th>Top</th><th>Holat</th><th /></tr></thead>
+          <thead><tr><th>Muqova</th><th>Nomi</th><th>Muallif</th><th>Turi</th><th>Kategoriya</th><th>Til</th><th>Top</th><th>Holat</th><th /></tr></thead>
           <tbody>
             {shown.map((b) => (
               <tr key={b.id}>
                 <td><Cover book={b} size="sm" /></td>
                 <td>{b.title}</td><td>{b.author}</td><td>{FORMATS[b.format || 'physical']}</td><td>{b.category?.name}</td><td>{(b.language || 'uz').toUpperCase()}</td>
-                <td>
-                  <input type="number" min="0" aria-label={`${b.title} nusxalari`} defaultValue={b.availableCopies ?? 0} key={`${b.id}-${b.availableCopies}`}
-                    style={{ width: '5rem' }}
-                    onBlur={(e) => { const v = Number(e.target.value); if (v !== (b.availableCopies ?? 0)) run(() => api(`/book/${b.id}`, { method: 'PATCH', body: { availableCopies: v } })); }} />
-                </td>
                 <td><input type="checkbox" aria-label="Top kitob" checked={b.is_featured} onChange={(e) => run(() => api(`/book/${b.id}`, { method: 'PATCH', body: { is_featured: e.target.checked } }))} /></td>
                 <td>
                   {isShown(b)
@@ -182,40 +169,6 @@ function Books({ goCategories }) {
                     </label>
                   )}
                   <button className="btn danger" onClick={() => confirm("O'chirilsinmi?") && run(() => api(`/book/${b.id}`, { method: 'DELETE' }))}>O'chirish</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-
-const PAY = { unpaid: "To'lanmagan", paid: "To'langan", refunded: 'Qaytarilgan' };
-
-function Orders() {
-  const { items, err, run } = useList('/order');
-  return (
-    <section>
-      {err && <p className="err" role="alert">{err}</p>}
-      {items.length === 0 && <p className="msg">Hozircha buyurtma yo'q.</p>}
-      <div className="scroll">
-        <table>
-          <thead><tr><th>№</th><th>Mijoz</th><th>Kitob</th><th>Soni</th><th>To'lov</th><th>Vaqti</th><th /></tr></thead>
-          <tbody>
-            {items.map((o) => (
-              <tr key={o.id}>
-                <td>{o.id}</td><td>{o.customer_name}</td><td>{o.book?.title}</td><td>{o.quantity}</td>
-                <td>{PAY[o.paymentStatus] ?? '—'}</td>
-                <td>{new Date(o.createdAt).toLocaleString('uz-UZ')}</td>
-                <td className="acts">
-                  {o.paymentStatus !== 'paid' && o.status !== 'cancelled' && (
-                    <button className="btn primary" onClick={() => run(() => api(`/order/${o.id}`, { method: 'PATCH', body: { paymentStatus: 'paid' } }))}>To'landi</button>
-                  )}
-                  {o.status !== 'cancelled' && (
-                    <button className="btn danger" onClick={() => confirm('Buyurtma bekor qilinsinmi?') && run(() => api(`/order/${o.id}`, { method: 'PATCH', body: { status: 'cancelled' } }))}>Bekor qilish</button>
-                  )}
                 </td>
               </tr>
             ))}

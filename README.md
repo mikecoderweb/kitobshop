@@ -1,6 +1,6 @@
 # KitobShop
 
-Online book store and rental platform: e-books, audiobooks, an in-browser reader, reading streaks and shelves, and an admin panel. Over 500 books, free to read.
+Online reading platform: e-books, audiobooks, an in-browser reader, reading streaks and shelves, and an admin panel. Over 500 books, free to read.
 
 **Live demo:** https://kitobshop-tau.vercel.app
 
@@ -11,7 +11,7 @@ Online book store and rental platform: e-books, audiobooks, an in-browser reader
 - Catalog of 500+ books in Uzbek, English, Russian and Turkish, with search suggestions and filters
 - E-books (PDF), audiobooks and interactive books, read or played in the browser; offline reading
 - Reading progress, notes, reading streaks, and "read later" / "finished" shelves synced to the account
-- Rental requests with admin approval; notifications
+- Free reading for every registered user — no payment, no admin approval; notifications
 - Admin panel: books, categories, requests, CSV import, reading statistics
 - Light and dark theme, three interface languages (Uzbek, Russian, English), installable PWA
 
@@ -156,8 +156,8 @@ cd frontend && npm install && npm test
 | `api.test.js` | `money`, `auth`, `api()` (token, xato xabarlari, 401), `upload()` |
 | `Cover.test.jsx` | rasm / zaxira muqova |
 | `Login.test.jsx` | kirish, ro'yxatdan o'tish, xato xabarlari |
-| `Store.test.jsx` | qidiruv, kategoriya, saralash, ♥ saqlanganlar, sahifalash, buyurtma oynasi |
-| `Admin.test.jsx` | kitob/kategoriya CRUD, muqova yuklash, buyurtmalar jadvali |
+| `Store.test.jsx` | qidiruv, kategoriya, saralash, ♥ saqlanganlar, sahifalash, kitob oynasi (akkaunt ochib o'qish) |
+| `Admin.test.jsx` | kitob/kategoriya CRUD, muqova yuklash |
 | `App.test.jsx` | tema, matn o'lchami, kirish/chiqish, admin tugmasi faqat adminga |
 
 `__tests__/helpers.js` — `fetch` ni soxtalashtiruvchi `mockApi()`; testlarga haqiqiy backend kerak emas.
@@ -184,36 +184,19 @@ Ro'yxatdan o'tgan foydalanuvchi (`user` yoki `admin`) uchun. Frontend'da: **Hiso
 
 Eslatma: `users` jadvaliga yangi ustunlar (nullable) qo'shilgan. Dev'da `synchronize` ularni o'zi qo'shadi; productionda migration kerak.
 
-## Buyurtma va ijara (yangi)
-Ijara: kitobda `availableCopies` (nusxalar soni) bor; nusxa so'rov paytida atomik band qilinadi, bekor qilinsa yoki qaytarilsa qaytariladi. Bir foydalanuvchi bir kitobga bir vaqtda faqat bitta ochiq (pending/active) ijara oladi — bu DB darajasida (partial unique index) ham kafolatlangan.
+## Akkaunt ochib o'qish
+Ijara va sotib olish **olib tashlangan**. Raqamli kitobni (e-kitob, audiokitob, interaktiv) akkaunt ochib tizimga kirgan **har bir foydalanuvchi** o'qiy oladi — to'lov ham, admin tasdig'i ham yo'q. Mehmon katalogni ko'radi, lekin fayl `GET /book/:id/content` (token bilan) orqali faqat kirgan foydalanuvchiga beriladi. Qog'oz kitoblar do'konda ko'rsatilmaydi (onlayn o'qib bo'lmaydi).
 
-| Endpoint | Kim | Nima qiladi |
-|---|---|---|
-| POST /order/mine | 🔒 user/admin | Ro'yxatdan o'tgan foydalanuvchi buyurtmasi (narx bazadan olinadi) |
-| GET /order/mine | 🔒 user/admin | O'z buyurtmalari |
-| PATCH /order/:id | 🔒 admin | `status` / `paymentStatus` ni o'zgartirish (to'lov — hozircha qo'lda) |
-| GET /rental/options?bookId= | 🌐 hamma | Kitob ijara muddatlari va narxlari |
-| POST/PATCH/DELETE /rental/options[/:id] | 🔒 admin | Muddat va narxlarni boshqarish |
-| POST /rental | 🔒 user/admin | Ijara so'rovi (`bookId`, `optionId`) → `pending` |
-| GET /rental/mine | 🔒 user/admin | O'z ijaralari (`remainingDays`, `overdue`) |
-| POST /rental/:id/cancel | 🔒 egasi | Faqat `pending` ni bekor qilish |
-| GET /rental?status= | 🔒 admin | Barcha ijaralar (`pending`, `active`, `overdue`, `returned`, `cancelled`) |
-| POST /rental/:id/confirm | 🔒 admin | To'lov tasdiqlangach ijarani faollashtirish (muddat hisoblanadi) |
-| POST /rental/:id/return | 🔒 admin | Qaytarish, nusxa qaytadi |
-
-Eslatmalar: to'lov provayderi (Click/Payme) hali ulanmagan — admin to'lovni `PATCH /order/:id` yoki `confirm` orqali tasdiqlaydi. Ijara `overdue` holati saqlanmaydi, muddat o'tganda ko'rinishda hisoblanadi. "expired" (raqamli kontent uchun) hozircha yo'q, chunki raqamli kitoblar yo'q.
+Eski `orders`, `rentals`, `rental_options`, `rental_extensions` jadvallari bazada tarix sifatida qolgan (entity fayllari faqat sxema uchun saqlanadi), ularga API yo'q.
 
 ## 2-bosqich: uzaytirish, sharhlar, moderatsiya, statistika
 | Endpoint | Kim | Nima qiladi |
 |---|---|---|
-| POST /rental/:id/extend | 🔒 user | Faol (muddati o'tmagan) ijarani uzaytirish so'rovi (`optionId`) |
-| GET /rental/extensions?status= | 🔒 admin | Uzaytirish so'rovlari |
-| POST /rental/extensions/:id/confirm · /reject | 🔒 admin | Tasdiqlash (muddat qo'shiladi) yoki rad etish |
 | GET /review/book/:bookId | 🌐 hamma | Ko'rinadigan sharhlar, o'rtacha baho, soni |
-| GET /review/mine · POST /review · PATCH /review/:id · DELETE /review/:id | 🔒 user | O'z sharhlari (bitta kitobga bitta). Sotib olgan/ijaraga olgan — "tasdiqlangan xaridor" |
+| GET /review/mine · POST /review · PATCH /review/:id · DELETE /review/:id | 🔒 user | O'z sharhlari (bitta kitobga bitta). Kitobni o'qigan foydalanuvchi sharhida "o'qigan o'quvchi" belgisi chiqadi |
 | GET /review · PATCH /review/:id/moderate | 🔒 admin | Barcha sharhlar; yashirish/ko'rsatish. DELETE istalgan sharhni o'chiradi |
 | GET /user · PATCH /user/:id/status | 🔒 admin | Foydalanuvchilar ro'yxati (parolsiz); hisobni bloklash/faollashtirish. O'zini bloklay olmaydi |
-| GET /analytics | 🔒 admin | Foydalanuvchilar, faol ijaralar, ijara daromadi, eng ko'p ijara/sotib olingan/mashhur kitoblar |
+| GET /analytics | 🔒 admin | Foydalanuvchilar soni va eng ko'p saqlangan kitoblar |
 
 **Eslatmalar**
 - Bloklangan hisobga kirish rad etiladi (403). Mavjud token muddati (1 kun) tugaguncha ishlashda davom etadi.
@@ -227,22 +210,20 @@ Eslatmalar: to'lov provayderi (Click/Payme) hali ulanmagan — admin to'lovni `P
   Eski sxemadan (yangi ustunlar yo'q) ko'chirishda avval ALTER migration kerak bo'ladi.
 - Yangi migration yaratish: `npx ts-node ./node_modules/typeorm/cli-ts-node-commonjs.js migration:generate -d src/database/data-source.ts src/database/migrations/NomiKerak` (dist build'dan oldin).
 
-## Admin: rol, tarix, ijara narxlari, nusxalar
+## Admin: rol va tarix
 | Endpoint | Kim | Nima qiladi |
 |---|---|---|
 | PATCH /user/:id/role | 🔒 admin | `admin` / `user` rolini o'zgartirish. O'z rolini pasaytira olmaydi. Yangi rol keyingi kirishda kuchga kiradi |
-| GET /user/:id/history | 🔒 admin | Foydalanuvchining buyurtmalari, ijaralari va sharhlari (parolsiz) |
-| PATCH /rental/options/:id | 🔒 admin | Muddat yoki narxni o'zgartirish |
-| PATCH /book/:id | 🔒 admin | `availableCopies` — ijara nusxalari soni (manfiy bo'lmaydi) |
+| GET /user/:id/history | 🔒 admin | Foydalanuvchining sharhlari (parolsiz) |
 
-Admin panelda: **Kitoblar** jadvalida "Nusxa" ustuni, **Ijara narxlari** bo'limi (muddat qo'shish, narxni o'zgartirish, o'chirish), **Foydalanuvchilar** bo'limida rol, bloklash va "Tarix" tugmalari.
+Admin panelda: **Foydalanuvchilar** bo'limida rol, bloklash va "Tarix" tugmalari.
 
 
 ## Kitob turlari: qog'oz, e-kitob, audiokitob
 - Do'konda faqat **haqiqiy muqovasi** bor kitoblar ko'rinadi. Generatsiya qilingan (SVG) soxta muqovalar yo'q. Muqovasi topilmagan kitob do'konda chiqmaydi, admin panelda "Muqova yo'q" deb belgilanadi.
-- **Qog'oz kitob:** ijara va sotib olish.
-- **E-kitob (PDF)** va **audiokitob (MP3/M4A/OGG):** faqat sotib olish. Admin paneldan kitob turini tanlab, faylni yuklang. Fayl faqat `CONTENT_DIR` (Docker'da `content` volume) ichida saqlanadi va ochiq URL orqali berilmaydi.
-- Raqamli kitob faqat tizimga kirgan foydalanuvchi uchun, to'lov tasdiqlangandan keyin ochiladi (`GET /book/:id/content`, token bilan). To'lov tasdiqlanishi: admin buyurtmani `paid` qiladi (`PATCH /order/:id`). Avtomatik to'lov provayderi hali ulanmagan.
+- **Qog'oz kitob:** do'konda ko'rsatilmaydi (onlayn o'qib bo'lmaydi); bazada saqlanadi.
+- **E-kitob (PDF)** va **audiokitob (MP3/M4A/OGG):** akkaunt ochgan har kim o'qiydi. Admin paneldan kitob turini tanlab, faylni yuklang. Fayl faqat `CONTENT_DIR` (Docker'da `content` volume) ichida saqlanadi va ochiq URL orqali berilmaydi.
+- Raqamli kitob tizimga kirgan har bir foydalanuvchi uchun ochiladi (`GET /book/:id/content`, token bilan). To'lov va admin tasdig'i yo'q.
 - Productionda sxema migration orqali o'zgaradi: `1764806400000-DigitalBooks` (`format`, `contentFile` ustunlari).
 - Eslatma: EPUB o'quvchisi hali yo'q, faqat PDF ochiladi.
 
@@ -269,8 +250,7 @@ Qarang: `ROADMAP.md` (`splitWeeks()` bilan haftalarga bo'lingan).
 
 ## Yangi imkoniyatlar
 - **Iqtiboslar** (chap menyu): 133 ta iqtibos muqova rasmi ustida, kun iqtibosi, qidiruv, rasm sifatida saqlash.
-- **Narxsiz model:** mijozga narx ko'rsatilmaydi ("Tekin"); so'rov yuboriladi, **admin tasdiqlagach** kitob ochiladi (email ham ketadi).
-- **Admin → So'rovlar:** kitob, ijara va uzaytirish so'rovlari bitta ro'yxatda, tasdiqlash/rad etish.
+- **Hammasi tekin:** akkaunt ochgan foydalanuvchi kitobni darrov o'qiydi; ijara va sotib olish yo'q.
 - **Admin → Import:** CSV orqali 200 tagacha kitob, tugallanmagan (muqovasiz) kitoblar ro'yxati.
 - **O'quvchi:** progress, xatcho'plar va qaydlar (kirgan foydalanuvchida serverda, qurilmalar orasida), oflayn saqlash, o'qish ketma-ketligi.
 - **Katalog:** reyting va "Reyting bo'yicha" saralash, "O'xshash kitoblar", `?book=ID` havolasi va "Ulashish".

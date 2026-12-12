@@ -27,18 +27,9 @@ describe('App — bosh sahifa va chap menyu', () => {
 
   it("chap menyuda do'kon bo'limlari bor", async () => {
     await renderApp();
-    ['Bosh sahifa', 'Kitoblar', 'Ijara', 'Sevimlilar', 'Profil', 'Bildirishnoma', 'Sozlamalar']
+    ['Bosh sahifa', 'Kitoblar', 'Sevimlilar', 'Profil', 'Bildirishnoma', 'Sozlamalar']
       .forEach((n) => expect(within(side()).getByRole('button', { name: n })).toBeInTheDocument());
     expect(within(side()).getByRole('button', { name: 'Bosh sahifa' })).toHaveAttribute('aria-current', 'page');
-  });
-
-  it("'Kitoblar' bosilsa barcha kitoblar, 'Ijara' bosilsa faqat nusxasi borlari chiqadi", async () => {
-    const user = userEvent.setup();
-    await renderApp();
-    await user.click(within(side()).getByRole('button', { name: 'Kitoblar' }));
-    expect(await screen.findAllByRole('article')).toHaveLength(3);
-    await user.click(within(side()).getByRole('button', { name: 'Ijara' }));
-    expect(screen.getAllByRole('article')).toHaveLength(2);
   });
 
   it("yuqoridagi qidiruv yozilsa avtomatik natijalar ro'yxatiga o'tadi", async () => {

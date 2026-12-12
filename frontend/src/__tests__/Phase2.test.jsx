@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import BookReviews from '../BookReviews.jsx';
-import { AdminAnnounce, AdminRentals, AdminReviews, AdminStats, AdminUsers } from '../AdminExtras.jsx';
+import { AdminAnnounce, AdminReviews, AdminStats, AdminUsers } from '../AdminExtras.jsx';
 import Account from '../Account.jsx';
 import { bodyOf, callsTo, fail, mockApi, ok } from './helpers.js';
 
@@ -25,7 +25,7 @@ describe('BookReviews', () => {
     render(<BookReviews bookId={1} />);
 
     expect(await screen.findByText(/4\.5 \(2\)/)).toBeInTheDocument();
-    expect(screen.getByText('Tasdiqlangan xaridor')).toBeInTheDocument();
+    expect(screen.getByText("O'qigan o'quvchi")).toBeInTheDocument();
     expect(screen.getByText('Zo\'r')).toBeInTheDocument();
   });
 
@@ -49,41 +49,6 @@ describe('BookReviews', () => {
     render(<BookReviews bookId={1} />);
     expect(await screen.findByText('Sharh yozish uchun tizimga kiring.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sharh qoldirish' })).not.toBeInTheDocument();
-  });
-});
-
-describe('Admin — ijaralar', () => {
-  const RENTALS = [
-    { id: 4, status: 'pending', days: 14, price: 5000, dueAt: null, remainingDays: null, book: { title: 'Kitob A' }, user: { id: 2, username: 'ali' } },
-    { id: 5, status: 'active', days: 7, price: 3000, dueAt: '2026-03-01T00:00:00Z', remainingDays: 3, book: { title: 'Kitob B' }, user: { id: 3, username: 'vali' } },
-  ];
-  const EXTS = [{ id: 8, rentalId: 5, days: 14, price: 5000, rental: { book: { title: 'Kitob B' } } }];
-
-  it("kutilayotgan ijarani tasdiqlash POST /rental/:id/confirm ni chaqiradi", async () => {
-    const user = userEvent.setup();
-    const fetchMock = mockApi({
-      'GET /rental': RENTALS,
-      'GET /rental/extensions?status=pending': EXTS,
-      'POST /rental/4/confirm': { ...RENTALS[0], status: 'active' },
-    });
-    render(<AdminRentals />);
-
-    const row = (await screen.findByText('Kitob A')).closest('tr');
-    await user.click(within(row).getByRole('button', { name: "To'lov qabul qilindi" }));
-
-    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/rental/4/confirm')).toHaveLength(1));
-  });
-
-  it("uzaytirish so'rovini tasdiqlash extensions endpoint'iga boradi", async () => {
-    const user = userEvent.setup();
-    const fetchMock = mockApi({
-      'GET /rental': RENTALS,
-      'GET /rental/extensions?status=pending': EXTS,
-      'POST /rental/extensions/8/confirm': { id: 8, status: 'confirmed' },
-    });
-    render(<AdminRentals />);
-    await user.click(await screen.findByRole('button', { name: 'Tasdiqlash' }));
-    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/rental/extensions/8/confirm')).toHaveLength(1));
   });
 });
 
@@ -143,19 +108,18 @@ describe('Admin — e\'lon va statistika', () => {
   it("statistika: asosiy ko'rsatkichlar va top kitoblar chiqadi", async () => {
     mockApi({
       'GET /analytics': {
-        totalUsers: 8, activeRentals: 2, rentalRevenue: 11000,
-        mostRented: [{ bookId: 1, title: 'Kitob X', count: 3 }], mostPurchased: [], mostPopular: [{ bookId: 1, title: 'Kitob X', count: 4 }],
+        totalUsers: 8, mostPopular: [{ bookId: 1, title: 'Kitob X', count: 4 }],
       },
     });
     render(<AdminStats />);
-    expect(await screen.findByText('Faol ijaralar')).toBeInTheDocument();
-    expect(screen.getAllByText(/Kitob X/)).toHaveLength(2);
-    expect(screen.getByText('Ma\'lumot yo\'q.')).toBeInTheDocument();
+    expect(await screen.findByText('Foydalanuvchilar')).toBeInTheDocument();
+    expect(screen.getAllByText(/Kitob X/)).toHaveLength(1);
+    expect(screen.queryByText(/ijara/i)).not.toBeInTheDocument();
   });
 });
 
 describe('AdminStats — o\'qish bloki', () => {
-  const BASE = { totalUsers: 1, activeRentals: 0, rentalRevenue: 0, mostRented: [], mostPurchased: [], mostPopular: [] };
+  const BASE = { totalUsers: 1, mostPopular: [] };
   it("o'qish ko'rsatkichlari, eng ko'p o'qilgan, baholangan va turlar chiqadi", async () => {
     mockApi({
       'GET /analytics': BASE,
@@ -175,29 +139,13 @@ describe('AdminStats — o\'qish bloki', () => {
   it("o'qish endpointi xato bersa ham asosiy statistika ko'rinadi", async () => {
     mockApi({ 'GET /analytics': BASE, 'GET /analytics/reading': fail(500, 'xato') });
     render(<AdminStats />);
-    expect(await screen.findByText('Faol ijaralar')).toBeInTheDocument();
+    expect(await screen.findByText('Foydalanuvchilar')).toBeInTheDocument();
     expect(screen.queryByText("O'quvchilar")).not.toBeInTheDocument();
   });
 });
 
 describe('Account — uzaytirish va sharhlar', () => {
   beforeEach(() => loginAs('user', 2, 'ali'));
-
-  it("faol ijarada uzaytirish so'rovi POST /rental/:id/extend ga boradi", async () => {
-    const user = userEvent.setup();
-    const RENT = [{ id: 5, status: 'active', days: 7, price: 3000, remainingDays: 3, bookId: 1, extensions: [], startAt: null, dueAt: null, book: { title: 'Kitob B' } }];
-    const fetchMock = mockApi({
-      'GET /rental/mine': RENT,
-      'GET /rental/options?bookId=1': [{ id: 7, days: 14, price: 5000 }],
-      'POST /rental/5/extend': { id: 1, status: 'pending' },
-    });
-    render(<Account />);
-    await user.click(screen.getByRole('button', { name: 'Ijaralarim' }));
-    await user.click(await screen.findByRole('button', { name: 'Uzaytirish' }));
-
-    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/rental/5/extend')).toHaveLength(1));
-    expect(bodyOf(callsTo(fetchMock, 'POST', '/rental/5/extend')[0])).toEqual({ optionId: 7 });
-  });
 
   it("sharhlarim: sharhni o'chirish DELETE /review/:id", async () => {
     const user = userEvent.setup();
@@ -213,81 +161,9 @@ describe('Account — uzaytirish va sharhlar', () => {
   });
 });
 
-describe("Do'kon — ijaraga olish", () => {
-  it("tizimga kirgan foydalanuvchi mavjud kitobni ijaraga oladi (POST /rental)", async () => {
-    const user = userEvent.setup();
-    loginAs('user', 2, 'ali');
-    const { default: Store } = await import('../Store.jsx');
-    const BOOK = { id: 1, title: 'Kitob R', author: 'Muallif', price: 45000, is_featured: false, categoryId: 1, coverUrl: '/uploads/covers/r.jpg', format: 'physical', availableCopies: 2, category: { id: 1, name: 'Roman' } };
-    const fetchMock = mockApi({
-      'GET /book': [BOOK],
-      'GET /category': [{ id: 1, name: 'Roman' }],
-      'GET /rental/options?bookId=1': [{ id: 3, days: 14, price: 5000 }],
-      'GET /review/book/1': { average: 0, count: 0, items: [] },
-      'POST /rental': { id: 9, status: 'pending' },
-    });
-    render(<Store q="" />);
-    await user.click(await screen.findByRole('button', { name: 'Kitob R haqida batafsil' }));
-    await user.click(await screen.findByRole('button', { name: 'Ijaraga olish' }));
-
-    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/rental')).toHaveLength(1));
-    expect(bodyOf(callsTo(fetchMock, 'POST', '/rental')[0])).toEqual({ bookId: 1, optionId: 3 });
-  });
-
-  it("mehmon ijara tugmasini ko'rmaydi, kirish taklifini ko'radi", async () => {
-    const { default: Store } = await import('../Store.jsx');
-    const BOOK = { id: 1, title: 'Kitob R', author: 'Muallif', price: 45000, is_featured: false, categoryId: 1, coverUrl: '/uploads/covers/r.jpg', format: 'physical', availableCopies: 2, category: { id: 1, name: 'Roman' } };
-    mockApi({
-      'GET /book': [BOOK],
-      'GET /category': [{ id: 1, name: 'Roman' }],
-      'GET /rental/options?bookId=1': [{ id: 3, days: 14, price: 5000 }],
-      'GET /review/book/1': { average: 0, count: 0, items: [] },
-    });
-    render(<Store q="" />);
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Kitob R haqida batafsil' }));
-    expect(await screen.findByText('Ijaraga olish uchun tizimga kiring.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Ijaraga olish' })).not.toBeInTheDocument();
-  });
-});
-
-describe('Admin — ijara narxlari, nusxalar, rol va tarix', () => {
+describe('Admin — rol va tarix', () => {
   const BOOKS = [{ id: 1, title: 'Kitob Q', author: 'M', price: 1000, availableCopies: 2, is_featured: false, categoryId: 1, category: { name: 'R' } }];
   const OPTS = [{ id: 4, bookId: 1, days: 14, price: 5000 }];
-
-  it("muddat narxini o'zgartirib saqlash PATCH /rental/options/:id", async () => {
-    const user = userEvent.setup();
-    const { AdminRentalOptions: Opts } = await import('../AdminExtras.jsx');
-    const fetchMock = mockApi({
-      'GET /book/admin/all': BOOKS,
-      'GET /rental/options?bookId=1': OPTS,
-      'PATCH /rental/options/4': { ...OPTS[0], price: 6000 },
-    });
-    render(<Opts />);
-    const input = await screen.findByLabelText('14 kunlik narx');
-    await user.clear(input);
-    await user.type(input, '6000');
-    await user.click(screen.getByRole('button', { name: 'Saqlash' }));
-
-    await waitFor(() => expect(callsTo(fetchMock, 'PATCH', '/rental/options/4')).toHaveLength(1));
-    expect(bodyOf(callsTo(fetchMock, 'PATCH', '/rental/options/4')[0])).toEqual({ price: 6000 });
-  });
-
-  it("yangi muddat POST /rental/options ga bookId bilan yuboriladi", async () => {
-    const user = userEvent.setup();
-    const { AdminRentalOptions: Opts } = await import('../AdminExtras.jsx');
-    const fetchMock = mockApi({
-      'GET /book/admin/all': BOOKS,
-      'GET /rental/options?bookId=1': [],
-      'POST /rental/options': ok({ id: 5 }, 201),
-    });
-    render(<Opts />);
-    await user.type(await screen.findByLabelText('Kunlar'), '30');
-    await user.type(screen.getByLabelText("Narxi (so'm)"), '9000');
-    await user.click(screen.getByRole('button', { name: "Qo'shish" }));
-
-    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/rental/options')).toHaveLength(1));
-    expect(bodyOf(callsTo(fetchMock, 'POST', '/rental/options')[0])).toEqual({ bookId: 1, days: 30, price: 9000 });
-  });
 
   it("foydalanuvchini admin qilish va tarixini ko'rish", async () => {
     const user = userEvent.setup();
@@ -295,7 +171,7 @@ describe('Admin — ijara narxlari, nusxalar, rol va tarix', () => {
     const fetchMock = mockApi({
       'GET /user': USERS,
       'PATCH /user/2/role': { ...USERS[0], role: 'admin' },
-      'GET /user/2/history': { user: USERS[0], orders: [], rentals: [{ id: 1, bookTitle: 'Kitob T', days: 7, price: 3000, status: 'returned', createdAt: '2026-01-02T00:00:00Z' }], reviews: [] },
+      'GET /user/2/history': { user: USERS[0], reviews: [{ id: 1, bookTitle: 'Kitob T', rating: 4, status: 'visible', body: 'Yaxshi', createdAt: '2026-01-02T00:00:00Z' }] },
     });
     render(<AdminUsers />);
     await user.click(await screen.findByRole('button', { name: 'Admin qilish' }));
@@ -306,21 +182,4 @@ describe('Admin — ijara narxlari, nusxalar, rol va tarix', () => {
     expect(await screen.findByText(/Kitob T/)).toBeInTheDocument();
   });
 
-  it("kitob nusxalari o'zgarganda PATCH /book/:id yuboriladi", async () => {
-    const user = userEvent.setup();
-    const { default: Admin } = await import('../Admin.jsx');
-    const fetchMock = mockApi({
-      'GET /book/admin/all': BOOKS,
-      'GET /category': [{ id: 1, name: 'R' }],
-      'PATCH /book/1': { ...BOOKS[0], availableCopies: 5 },
-    });
-    render(<Admin />);
-    await user.click(screen.getByRole('tab', { name: 'Kitoblar' }));
-    const input = await screen.findByLabelText('Kitob Q nusxalari');
-    await user.clear(input);
-    await user.type(input, '5');
-    await user.tab();
-    await waitFor(() => expect(callsTo(fetchMock, 'PATCH', '/book/1')).toHaveLength(1));
-    expect(bodyOf(callsTo(fetchMock, 'PATCH', '/book/1')[0])).toEqual({ availableCopies: 5 });
-  });
 });

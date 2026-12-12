@@ -3,8 +3,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from '../auth/user.entity';
 import { Role } from '../common/role.enum';
-import { Order } from '../order/order.entity';
-import { Rental } from '../rental/rental.entity';
 import { Review } from '../review/review.entity';
 
 const PUBLIC_FIELDS = ['id', 'username', 'firstName', 'lastName', 'email', 'phone', 'role', 'isActive', 'createdAt'] as const;
@@ -13,8 +11,6 @@ const PUBLIC_FIELDS = ['id', 'username', 'firstName', 'lastName', 'email', 'phon
 export class UserAdminService {
   constructor(
     @InjectRepository(User) private users: Repository<User>,
-    @InjectRepository(Order) private orders: Repository<Order>,
-    @InjectRepository(Rental) private rentals: Repository<Rental>,
     @InjectRepository(Review) private reviews: Repository<Review>,
   ) {}
 
@@ -37,19 +33,13 @@ export class UserAdminService {
     return this.users.findOne({ where: { id }, select: [...PUBLIC_FIELDS] });
   }
 
-  /** Foydalanuvchi tarixi: buyurtmalar, ijaralar, sharhlar. Faqat admin ko'radi. */
+  /** Foydalanuvchi tarixi: sharhlar. Faqat admin ko'radi. */
   async history(id: number) {
     const user = await this.users.findOne({ where: { id }, select: [...PUBLIC_FIELDS] });
     if (!user) throw new NotFoundException('Foydalanuvchi topilmadi');
-    const [orders, rentals, reviews] = await Promise.all([
-      this.orders.find({ where: { userId: id }, relations: ['book'], order: { createdAt: 'DESC' } }),
-      this.rentals.find({ where: { userId: id }, relations: ['book'], order: { createdAt: 'DESC' } }),
-      this.reviews.find({ where: { userId: id }, relations: ['book'], order: { createdAt: 'DESC' } }),
-    ]);
+    const reviews = await this.reviews.find({ where: { userId: id }, relations: ['book'], order: { createdAt: 'DESC' } });
     return {
       user,
-      orders: orders.map((o) => ({ id: o.id, bookTitle: o.book?.title, quantity: o.quantity, total: o.total, status: o.status, paymentStatus: o.paymentStatus, createdAt: o.createdAt })),
-      rentals: rentals.map((r) => ({ id: r.id, bookTitle: r.book?.title, days: r.days, price: r.price, status: r.status, startAt: r.startAt, dueAt: r.dueAt, returnedAt: r.returnedAt, createdAt: r.createdAt })),
       reviews: reviews.map((r) => ({ id: r.id, bookTitle: r.book?.title, rating: r.rating, body: r.body, status: r.status, createdAt: r.createdAt })),
     };
   }

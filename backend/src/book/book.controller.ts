@@ -49,7 +49,7 @@ export class BookController {
     return this.service.access(id, req.user);
   }
 
-  /** Raqamli fayl (PDF / audio). Faqat egasi (to'langan buyurtma) yoki admin oladi. */
+  /** Raqamli fayl (PDF / audio). Akkaunt ochib kirgan har bir foydalanuvchi oladi. */
   @ApiBearerAuth() @Roles('admin', 'user') @Get(':id/content')
   async content(@Param('id', ParseIntPipe) id: number, @Req() req: any, @Res() res: Response) {
     const path = await this.service.contentPath(id, req.user);

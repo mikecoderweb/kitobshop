@@ -35,7 +35,7 @@ describe('BookService.importMany', () => {
       save: jest.fn(async (x) => ({ id: created.push(x) + 100, ...x })),
     };
     const cats: any = { find: jest.fn().mockResolvedValue([{ id: 7, name: 'Roman' }]) };
-    return { svc: new BookService(repo, {} as any, undefined, cats), created };
+    return { svc: new BookService(repo, undefined, cats), created };
   }
 
   it("to'g'ri qatorlarni yaratadi; takror, noma'lum kategoriya va xatoli qatorni o'tkazadi", async () => {

@@ -41,7 +41,7 @@ export default function BookReviews({ bookId }) {
         {data.items.map((i) => (
           <li key={i.id}>
             <strong>{i.username}</strong> <StarRating value={i.rating} />
-            {i.verified && <span className="badge paid"> {t("Tasdiqlangan xaridor")}</span>}
+            {i.verified && <span className="badge paid"> {t("O'qigan o'quvchi")}</span>}
             {i.body && <p>{i.body}</p>}
             {auth.token && i.userId === auth.user?.id && (
               <button type="button" className="btn danger" onClick={() => remove(i.id)}>{t("O'chirish")}</button>

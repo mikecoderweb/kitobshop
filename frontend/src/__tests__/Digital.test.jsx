@@ -5,13 +5,13 @@ import { callsTo, bodyOf, mockApi, ok } from './helpers.js';
 
 const CAT = { id: 1, name: 'Roman' };
 const PHYS = { id: 1, title: 'Haqiqiy kitob', author: 'Muallif', price: 45000, is_featured: false, categoryId: 1, category: CAT,
-  coverUrl: '/uploads/covers/1.jpg', format: 'physical', availableCopies: 2, language: 'uz' };
+  coverUrl: '/uploads/covers/1.jpg', format: 'ebook', contentFile: 'h.pdf', availableCopies: 2, language: 'uz' };
 const EBOOK = { id: 2, title: 'Raqamli kitob', author: 'Muallif', price: 30000, is_featured: false, categoryId: 1, category: CAT,
   coverUrl: '/uploads/covers/2.jpg', format: 'ebook', contentFile: 'x.pdf', availableCopies: 0, language: 'uz' };
 const AUDIO = { id: 3, title: 'Audio kitob', author: 'Muallif', price: 52000, is_featured: false, categoryId: 1, category: CAT,
   coverUrl: '/uploads/covers/3.jpg', format: 'audiobook', contentFile: 'a.mp3', availableCopies: 0, language: 'uz' };
 const FAKE = { id: 4, title: 'Soxta muqova', author: 'Muallif', price: 10000, is_featured: false, categoryId: 1, category: CAT,
-  coverUrl: '/uploads/covers/seed-4.svg', format: 'physical', availableCopies: 1, language: 'uz' };
+  coverUrl: '/uploads/covers/seed-4.svg', format: 'ebook', contentFile: 's.pdf', availableCopies: 1, language: 'uz' };
 
 const login = () => {
   localStorage.setItem('token', 't');
@@ -23,7 +23,6 @@ const routes = (extra = {}) => ({
   'GET /review/book/1': { average: 0, count: 0, items: [] },
   'GET /review/book/2': { average: 0, count: 0, items: [] },
   'GET /review/book/3': { average: 0, count: 0, items: [] },
-  'GET /rental/options?bookId=1': [{ id: 3, days: 14, price: 5000 }],
   ...extra,
 });
 
@@ -47,7 +46,7 @@ describe("Do'kon — soxta muqova va yagona kartochka", () => {
     expect(screen.queryByText('Soxta muqova')).toBeNull();
   });
 
-  it("qog'oz, e-kitob va audiokitob kartochkasining pastki qismi bir xil tuzilishda (narx + savat)", async () => {
+  it("e-kitob va audiokitob kartochkasining pastki qismi bir xil tuzilishda (narx + o'qish)", async () => {
     mockApi(routes());
     render(<Store q="" view="books" />);
     await screen.findByRole('button', { name: 'Haqiqiy kitob haqida batafsil' });
@@ -69,13 +68,6 @@ describe("Do'kon — soxta muqova va yagona kartochka", () => {
     expect(within(audio).getByText('Audiokitob')).toBeInTheDocument();
   });
 
-  it("'Ijara' bo'limida raqamli kitob chiqmaydi", async () => {
-    mockApi(routes());
-    render(<Store q="" view="rent" />);
-    await screen.findByRole('button', { name: 'Haqiqiy kitob haqida batafsil' });
-    expect(screen.queryByText('Raqamli kitob')).toBeNull();
-    expect(screen.queryByText('Audio kitob')).toBeNull();
-  });
 });
 
 describe('Kitob oynasi — raqamli kitob', () => {
@@ -83,38 +75,9 @@ describe('Kitob oynasi — raqamli kitob', () => {
     mockApi(routes());
     render(<Store q="" view="books" />);
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Raqamli kitob haqida batafsil' }));
-    expect(screen.queryByRole('tab', { name: /Ijaraga/ })).toBeNull();
-    expect(await screen.findByText('Raqamli kitobni sotib olish uchun tizimga kiring.')).toBeInTheDocument();
-  });
-
-  it("sotib olinmagan: 'Sotib olish' — miqdor tugmalari yo'q, POST /order/mine quantity=1", async () => {
-    login();
-    const fetchMock = mockApi(routes({
-      'GET /book/2/access': { format: 'ebook', hasFile: true, owned: false, listed: true },
-      'GET /order/mine': [],
-      'POST /order/mine': ok({ id: 9 }, 201),
-    }));
-    const user = userEvent.setup();
-    render(<Store q="" view="books" />);
-    await user.click(await screen.findByRole('button', { name: 'Raqamli kitob haqida batafsil' }));
-
-    expect(await screen.findByText(/sotib olgach kitobni shu yerda PDF/i)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: "Ko'paytirish" })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Sotib olish' }));
-
-    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/order/mine')).toHaveLength(1));
-    expect(bodyOf(callsTo(fetchMock, 'POST', '/order/mine')[0]).quantity).toBe(1);
-  });
-
-  it("to'lanmagan buyurtma bor bo'lsa — 'To'lov kutilmoqda' va tugma o'chiq", async () => {
-    login();
-    mockApi(routes({
-      'GET /book/2/access': { format: 'ebook', hasFile: true, owned: false, listed: true },
-      'GET /order/mine': [{ id: 5, bookId: 2, paymentStatus: 'unpaid', status: 'new' }],
-    }));
-    render(<Store q="" view="books" />);
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Raqamli kitob haqida batafsil' }));
-    expect(await screen.findByRole('button', { name: /To'lov kutilmoqda/ })).toBeDisabled();
+    expect(screen.queryByRole('tab', { name: /Ijaraga|Sotib/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Sotib olish|Buyurtma/ })).toBeNull();
+    expect(await screen.findByText("Kitobni o'qish uchun akkaunt oching yoki tizimga kiring. Admin tasdig'i shart emas.")).toBeInTheDocument();
   });
 
   it("to'langan bo'lsa (owned) — o'qish tugmasi; bosilsa PDF himoyalangan so'rov bilan olinadi", async () => {

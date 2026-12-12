@@ -6,7 +6,7 @@ import { mockApi } from './helpers.js';
 
 const CAT = { id: 1, name: 'Roman' };
 const BOOKS = [
-  { id: 1, title: 'Telba', author: 'Dostoyevskiy', price: 1000, is_featured: true, categoryId: 1, category: CAT, coverUrl: '/uploads/covers/1.jpg', format: 'physical', availableCopies: 1, language: 'uz' },
+  { id: 1, title: 'Telba', author: 'Dostoyevskiy', price: 1000, is_featured: true, categoryId: 1, category: CAT, coverUrl: '/uploads/covers/1.jpg', format: 'ebook', contentFile: 't.pdf', availableCopies: 1, language: 'uz' },
   { id: 2, title: 'Sinov ebook', author: 'A', price: 2000, is_featured: false, categoryId: 1, category: CAT, coverUrl: '/uploads/covers/2.jpg', format: 'ebook', contentFile: 'e.pdf', availableCopies: 0, language: 'uz' },
 ];
 
@@ -32,7 +32,7 @@ describe("Til o'zgarganda butun do'kon tarjima bo'ladi", () => {
     expect(await screen.findByRole('heading', { name: 'Popular books' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Quotes from books' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Mashhur gaplar' })).toBeNull();
-    expect(screen.getByText('E-book (PDF)', { selector: '.fmt-tag' })).toBeInTheDocument();
+    expect(screen.getAllByText('E-book (PDF)', { selector: '.fmt-tag' }).length).toBeGreaterThan(0);
   });
 
   it("uzbekcha qaytganda matnlar asl holiga qaytadi", async () => {
@@ -51,11 +51,11 @@ describe("Til o'zgarganda butun do'kon tarjima bo'ladi", () => {
     localStorage.setItem('user', JSON.stringify({ id: 7, username: 'ali', role: 'user' }));
     mockApi({
       'GET /dashboard': { profile: { username: 'ali' }, stats: { wishlistCount: 0, unreadNotifications: 0 }, recentActivity: [] },
-      'GET /book/featured': [], 'GET /order/mine': [], 'GET /rental/mine': [], 'GET /review/mine': [],
+      'GET /book/featured': [], 'GET /book': [], 'GET /review/mine': [],
     });
     act(() => setUiLang('en'));
     render(<Account embedded />);
-    expect(await screen.findByText('Purchased books')).toBeInTheDocument();
+    expect(await screen.findByText('My books')).toBeInTheDocument();
     localStorage.clear();
   });
 });

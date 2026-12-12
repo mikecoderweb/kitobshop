@@ -173,14 +173,12 @@ describe('Do\'kon — ro\'yxat, qidiruv, filtr, saralash', () => {
 
   it("mijozga narx ko'rsatilmaydi: kartochkada va oynada 'Tekin'", async () => {
     const user = userEvent.setup();
-    const { container } = await renderStore({}, { 'GET /rental/options?bookId=1': OPTS });
+    const { container } = await renderStore();
     expect(container).not.toHaveTextContent(/so'm/);
     expect(screen.getAllByText('Tekin').length).toBeGreaterThan(0);
     const dlg = await openBook(user);
     expect(dlg).not.toHaveTextContent(/so'm/);
     expect(dlg).toHaveTextContent('Tekin');
-    await user.click(await within(dlg).findByRole('radio', { name: /30 kun/ }));
-    expect(dlg).not.toHaveTextContent(/so'm/);
   });
 
   it("katta ro'yxat 24 tadan ko'rsatiladi, 'Yana ko'rsatish' bosilsa davom etadi", async () => {
@@ -195,10 +193,6 @@ describe('Do\'kon — ro\'yxat, qidiruv, filtr, saralash', () => {
     expect(screen.queryByRole('button', { name: /Yana ko'rsatish/ })).not.toBeInTheDocument();
   });
 
-  it("'Ijara' bo'limida faqat nusxasi bor kitoblar chiqadi", async () => {
-    await renderStore({ view: 'rent' });
-    expect(titles()).toEqual(["O'tkan kunlar", 'Toza kod']);
-  });
 });
 
 describe('Do\'kon — til bo\'yicha filtr', () => {
@@ -283,111 +277,42 @@ describe('Do\'kon — sevimlilar', () => {
   });
 });
 
-describe('Kitob oynasi — ijara va sotib olish', () => {
-  it("ijara narxlari bor bo'lsa ijara rejimi ochiladi: 3 muddat, birinchisi tanlangan", async () => {
-    const user = userEvent.setup();
-    await renderStore({}, { 'GET /rental/options?bookId=1': OPTS });
-    const dlg = await openBook(user);
-    const radios = await within(dlg).findAllByRole('radio', { name: /kun/ });
-    expect(radios).toHaveLength(3);
-    expect(radios[0]).toHaveAttribute('aria-checked', 'true');
-    expect(within(dlg).getByRole('button', { name: /Ijaraga olish/ })).toBeEnabled();
-  });
-
-  it("muddat tanlansa muddat o'zgaradi, narx esa ko'rsatilmaydi", async () => {
-    const user = userEvent.setup();
-    await renderStore({}, { 'GET /rental/options?bookId=1': OPTS });
-    const dlg = await openBook(user);
-    await user.click(await within(dlg).findByRole('radio', { name: /30 kun/ }));
-    expect(within(dlg).getByText('Muddat').parentElement).toHaveTextContent('30 kun');
-    expect(within(dlg).getByText('Ijara').parentElement).toHaveTextContent('Tekin');
-  });
-
-  it("mehmon 'Ijaraga olish' bossa tizimga kirish so'raladi, so'rov yuborilmaydi", async () => {
+describe("Kitob oynasi — akkaunt ochib o'qish", () => {
+  it("mehmon: ijara/sotib olish yo'q, 'akkaunt ochib o'qish' taklifi bor, kirish bosilsa onNeedLogin", async () => {
     const user = userEvent.setup();
     const onNeedLogin = jest.fn();
-    const { fetchMock } = await renderStore({ onNeedLogin }, { 'GET /rental/options?bookId=1': OPTS, 'POST /rental': ok({}, 201) });
+    await renderStore({ onNeedLogin });
     const dlg = await openBook(user);
-    await user.click(await within(dlg).findByRole('button', { name: /Ijaraga olish/ }));
-    expect(onNeedLogin).toHaveBeenCalledTimes(1);
+    expect(dlg).not.toHaveTextContent(/ijara|sotib|buyurtma/i);
+    await user.click(within(dlg).getByRole('button', { name: /Akkaunt ochib, o'qish/ }));
+    expect(onNeedLogin).toHaveBeenCalled();
+  });
+
+  it("kirgan foydalanuvchi: admin tasdig'isiz o'quvchi ochiladi (buyurtma so'ralmaydi)", async () => {
+    loginAs();
+    const user = userEvent.setup();
+    const { fetchMock } = await renderStore({}, { 'GET /book/1/access': { format: 'ebook', hasFile: true, owned: true, listed: true } });
+    const dlg = await openBook(user);
+    await waitFor(() => expect(callsTo(fetchMock, 'GET', '/book/1/access')).toHaveLength(1));
+    expect(within(dlg).queryByRole('button', { name: /Akkaunt ochib/ })).not.toBeInTheDocument();
+    expect(callsTo(fetchMock, 'POST', '/order/mine')).toHaveLength(0);
     expect(callsTo(fetchMock, 'POST', '/rental')).toHaveLength(0);
   });
 
-  it("kirgan foydalanuvchi ijaraga oladi: to'g'ri bookId va optionId yuboriladi, oyna yopiladi", async () => {
-    const user = userEvent.setup();
-    loginAs();
-    const { fetchMock } = await renderStore({}, { 'GET /rental/options?bookId=1': OPTS, 'POST /rental': ok({ id: 5 }, 201) });
-    const dlg = await openBook(user);
-    await user.click(await within(dlg).findByRole('radio', { name: /14 kun/ }));
-    await user.click(within(dlg).getByRole('button', { name: /Ijaraga olish/ }));
-    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/rental')).toHaveLength(1));
-    expect(bodyOf(callsTo(fetchMock, 'POST', '/rental')[0])).toEqual({ bookId: 1, optionId: 12 });
-    expect(await screen.findByRole('status')).toHaveTextContent(/Ijara so'rovi yuborildi/);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  it("ijara xatosi (masalan nusxa qolmagan) oyna ichida ko'rinadi, oyna ochiq qoladi", async () => {
-    const user = userEvent.setup();
-    loginAs();
-    await renderStore({}, { 'GET /rental/options?bookId=1': OPTS, 'POST /rental': fail(400, "Nusxa qolmagan") });
-    const dlg = await openBook(user);
-    await user.click(await within(dlg).findByRole('button', { name: /Ijaraga olish/ }));
-    expect(await within(dlg).findByRole('alert')).toHaveTextContent('Nusxa qolmagan');
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-  });
-
-  it("nusxasi qolmagan kitobda 'Ijaraga olish' o'chirilgan", async () => {
-    const user = userEvent.setup();
-    await renderStore({}, { 'GET /rental/options?bookId=2': OPTS.map((o) => ({ ...o, bookId: 2 })) });
-    const dlg = await openBook(user, 'Mehrobdan chayon');
-    expect(await within(dlg).findByRole('button', { name: /Ijaraga olish/ })).toBeDisabled();
-    expect(within(dlg).getByText(/Hozircha mavjud emas/)).toBeInTheDocument();
-  });
-
-  it("ijara narxi yo'q kitobda faqat 'Buyurtma berish' bor (ijara tugmasi yo'q)", async () => {
+  it("kartochkada savat emas, 'O'qish' tugmasi bor va u oynani ochadi", async () => {
     const user = userEvent.setup();
     await renderStore();
-    const dlg = await openBook(user);
-    expect(await within(dlg).findByRole('button', { name: /Buyurtma berish/ })).toBeInTheDocument();
-    expect(within(dlg).queryByRole('radio', { name: /kun/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Sotib olish: / })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^O'qish: / })).toHaveLength(3);
+    await user.click(screen.getByRole('button', { name: "O'qish: Toza kod" }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
-  it("mehmon buyurtma beradi: POST /order, ism va soni bilan", async () => {
-    const user = userEvent.setup();
-    const { fetchMock } = await renderStore({}, { 'POST /order': ok({ id: 9 }, 201) });
-    const dlg = await openBook(user);
-    await user.type(await within(dlg).findByLabelText('Ismingiz'), 'Vali');
-    await user.click(within(dlg).getByRole('button', { name: "Ko'paytirish" }));
-    await user.click(within(dlg).getByRole('button', { name: /Buyurtma berish/ }));
-    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/order')).toHaveLength(1));
-    expect(bodyOf(callsTo(fetchMock, 'POST', '/order')[0])).toEqual({ customer_name: 'Vali', quantity: 2, bookId: 1 });
-  });
-
-  it("kirgan foydalanuvchi buyurtmasi /order/mine ga ketadi", async () => {
-    const user = userEvent.setup();
-    loginAs();
-    const { fetchMock } = await renderStore({}, { 'POST /order/mine': ok({ id: 9 }, 201) });
-    const dlg = await openBook(user);
-    await user.click(await within(dlg).findByRole('button', { name: /Buyurtma berish/ }));
-    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/order/mine')).toHaveLength(1));
-  });
-
-  it("soni 1 dan pastga tushmaydi", async () => {
-    const user = userEvent.setup();
-    await renderStore();
-    const dlg = await openBook(user);
-    await within(dlg).findByRole('button', { name: /Buyurtma berish/ });
-    await user.click(within(dlg).getByRole('button', { name: 'Kamaytirish' }));
-    expect(within(dlg).getByRole('status')).toHaveTextContent('1');
-  });
-
-  it("buyurtma xatosi ko'rinadi va tugma qayta bosiladigan bo'ladi", async () => {
-    const user = userEvent.setup();
-    await renderStore({}, { 'POST /order': fail(400, 'Ism kiritilmagan') });
-    const dlg = await openBook(user);
-    await user.type(await within(dlg).findByLabelText('Ismingiz'), 'A');
-    await user.click(within(dlg).getByRole('button', { name: /Buyurtma berish/ }));
-    expect(await within(dlg).findByRole('alert')).toHaveTextContent('Ism kiritilmagan');
+  it("qog'oz kitoblar do'konda ko'rinmaydi", async () => {
+    mockApi(routes({ 'GET /book': [...BOOKS, { ...BOOKS[0], id: 9, title: 'Qogoz kitob', format: 'physical', contentFile: null }] }));
+    render(<Store q="" view="books" />);
+    await screen.findAllByRole('article');
+    expect(screen.queryByText('Qogoz kitob')).not.toBeInTheDocument();
   });
 
   it("Escape va 'Yopish' oynani yopadi; sahifa aylantirilishi qayta tiklanadi", async () => {
@@ -410,30 +335,14 @@ describe('Kitob oynasi — ijara va sotib olish', () => {
     expect(within(dlg).getByText('English')).toBeInTheDocument();
   });
 
-  it("karusel savat tugmasi to'g'ridan-to'g'ri sotib olish oynasini ochadi", async () => {
-    const user = userEvent.setup();
-    mockApi(routes({ 'GET /rental/options?bookId=1': OPTS }));
-    render(<Store q="" view="home" setView={jest.fn()} />);
-    // karuselda ham, katalogda ham bir xil kitob bor — birinchisini (karusel) bosamiz
-    await user.click((await screen.findAllByRole('button', { name: "Sotib olish: O'tkan kunlar" }))[0]);
-    expect(await screen.findByRole('button', { name: /Buyurtma berish/ })).toBeInTheDocument();
-  });
-
   it("oynadagi sharhlar yuklanmasa ham oyna ishlayveradi", async () => {
     const user = userEvent.setup();
     await renderStore({}, { 'GET /review/book/1': fail(500, 'xato') });
     const dlg = await openBook(user);
     expect(await within(dlg).findByText("Sharhlarni yuklab bo'lmadi")).toBeInTheDocument();
-    expect(within(dlg).getByRole('button', { name: /Buyurtma berish/ })).toBeInTheDocument();
+    expect(within(dlg).getByRole('button', { name: /Akkaunt ochib/ })).toBeInTheDocument();
   });
 
-  it("ro'yxatdagi har bir kitobda savat tugmasi bor va u sotib olish oynasini ochadi", async () => {
-    const user = userEvent.setup();
-    await renderStore();
-    expect(screen.getAllByRole('button', { name: /^Sotib olish: / })).toHaveLength(3);
-    await user.click(screen.getByRole('button', { name: 'Sotib olish: Toza kod' }));
-    expect(await screen.findByRole('button', { name: /Buyurtma berish/ })).toBeInTheDocument();
-  });
 });
 
 describe('Store — xatolarga chidamli qidiruv', () => {

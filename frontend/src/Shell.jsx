@@ -83,8 +83,7 @@ export function Icon({ name, size = 18, className = '' }) {
 export const ACCOUNT_NAV = [
   ['dashboard', 'Boshqaruv paneli', 'home'],
   ['profile', 'Mening profilim', 'user'],
-  ['orders', 'Xaridlarim', 'bag'],
-  ['rentals', 'Ijaralarim', 'cal'],
+  ['orders', 'Mening kitoblarim', 'book'],
   ['wishlist', 'Saqlanganlar', 'heart'],
   ['reviews', 'Sharhlarim', 'star'],
   ['notifications', 'Bildirishnomalar', 'bell'],
@@ -92,13 +91,9 @@ export const ACCOUNT_NAV = [
 
 export const ADMIN_NAV = [
   ['dashboard', 'Boshqaruv paneli', 'home'],
-  ['requests', "So'rovlar", 'bell'],
   ['book', 'Kitoblar', 'box'],
   ['import', 'Import', 'plus'],
   ['category', 'Kategoriyalar', 'tag'],
-  ['order', 'Buyurtmalar', 'list'],
-  ['rentals', 'Ijaralar', 'cal'],
-  ['options', 'Ijara narxlari', 'clock'],
   ['users', 'Foydalanuvchilar', 'users'],
   ['reviews', 'Sharhlar', 'star'],
   ['announce', "E'lonlar", 'bell'],
@@ -108,7 +103,6 @@ export const ADMIN_NAV = [
 export const STORE_NAV = [
   ['home', 'Bosh sahifa', 'home'],
   ['books', 'Kitoblar', 'book'],
-  ['rent', 'Ijara', 'cal'],
   ['favs', 'Sevimlilar', 'heart'],
   ['quotes', 'Iqtiboslar', 'quote'],
   ['profile', 'Profil', 'user'],

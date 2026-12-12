@@ -14,9 +14,8 @@ function setup() {
     delete: jest.fn().mockResolvedValue({ affected: 1 }), update: jest.fn().mockResolvedValue({ affected: 1 }),
   };
   const books: any = { existsBy: jest.fn().mockResolvedValue(true) };
-  const orders: any = { existsBy: jest.fn().mockResolvedValue(false) };
-  const rentals: any = { existsBy: jest.fn().mockResolvedValue(false) };
-  return { qb, reviews, books, orders, rentals, service: new ReviewService(reviews, books, orders, rentals) };
+  const progress: any = { existsBy: jest.fn().mockResolvedValue(false) };
+  return { qb, reviews, books, progress, service: new ReviewService(reviews, books, progress) };
 }
 
 describe('ReviewService — qo\'shimcha', () => {
@@ -52,7 +51,7 @@ describe('ReviewService — qo\'shimcha', () => {
     const boom = new Error('x');
     m.reviews.save.mockRejectedValueOnce(boom);
     await expect(m.service.create(1, { bookId: 1, rating: 5 } as any)).rejects.toBe(boom);
-    m.rentals.existsBy.mockResolvedValueOnce(true);
+    m.progress.existsBy.mockResolvedValueOnce(true);
     await m.service.create(1, { bookId: 1, rating: 5, body: '  zo\'r  ' } as any);
     expect(m.reviews.save).toHaveBeenLastCalledWith(expect.objectContaining({ verified: true, body: "zo'r" }));
   });

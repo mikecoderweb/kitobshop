@@ -47,6 +47,6 @@ writeFileSync(new URL('kitoblar.html', out), `<!doctype html>
 <body><header><p><a href="/">← KitobShop bosh sahifasi</a></p><h1>Barcha kitoblar</h1>
 <p>KitobShop'da ${books.length} ta kitob bor: o'zbek va jahon adabiyoti, e-kitoblar va audiokitoblar. Kitob nomini bosing — saytda ochiladi.</p></header>
 <main>${[...byCat].map(section).join('\n')}</main>
-<footer><p><a href="/">KitobShop</a> — kitob do'koni va ijara</p></footer></body></html>\n`);
+<footer><p><a href="/">KitobShop</a> — onlayn kitob o'qish</p></footer></body></html>\n`);
 
 console.log(`SEO: ${SITE} — sitemap (${urls.length} URL), robots.txt, kitoblar.html (${books.length} kitob)`);

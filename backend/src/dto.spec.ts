@@ -3,7 +3,6 @@ import { validate } from 'class-validator';
 import { ForgotPasswordDto, LoginDto, RegisterDto, ResetPasswordDto } from './auth/auth.dto';
 import { CreateBookDto, UpdateBookDto } from './book/book.dto';
 import { CreateCategoryDto, UpdateCategoryDto } from './category/category.dto';
-import { CreateOrderDto } from './order/order.dto';
 
 /** Validatsiyadan o'tmagan maydonlar nomlari */
 async function invalidFields(cls: any, plain: object): Promise<string[]> {
@@ -50,28 +49,6 @@ describe('UpdateBookDto (PartialType)', () => {
   it("berilgan maydonlar baribir tekshiriladi", async () => {
     expect(await invalidFields(UpdateBookDto, { price: -5 })).toEqual(['price']);
     expect(await invalidFields(UpdateBookDto, { title: 123 })).toEqual(['title']);
-  });
-});
-
-describe('CreateOrderDto', () => {
-  const valid = { customer_name: 'Ali', quantity: 2, bookId: 1 };
-
-  it("to'g'ri buyurtma o'tadi", async () => {
-    expect(await invalidFields(CreateOrderDto, valid)).toEqual([]);
-  });
-
-  it("quantity kamida 1 bo'lishi kerak", async () => {
-    expect(await invalidFields(CreateOrderDto, { ...valid, quantity: 1 })).toEqual([]);
-    expect(await invalidFields(CreateOrderDto, { ...valid, quantity: 0 })).toEqual(['quantity']);
-    expect(await invalidFields(CreateOrderDto, { ...valid, quantity: -3 })).toEqual(['quantity']);
-  });
-
-  it("quantity butun son bo'lishi kerak", async () => {
-    expect(await invalidFields(CreateOrderDto, { ...valid, quantity: 1.5 })).toEqual(['quantity']);
-  });
-
-  it('mijoz ismi va bookId majburiy', async () => {
-    expect(await invalidFields(CreateOrderDto, { quantity: 1 })).toEqual(['bookId', 'customer_name']);
   });
 });
 

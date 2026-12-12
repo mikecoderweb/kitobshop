@@ -7,10 +7,8 @@ function setup() {
     findOne: jest.fn().mockResolvedValue({ id: 2, isActive: false }),
     update: jest.fn().mockResolvedValue({ affected: 1 }),
   };
-  const orders: any = { find: jest.fn().mockResolvedValue([]) };
-  const rentals: any = { find: jest.fn().mockResolvedValue([]) };
   const reviews: any = { find: jest.fn().mockResolvedValue([]) };
-  return { users, orders, rentals, reviews, service: new UserAdminService(users, orders, rentals, reviews) };
+  return { users, reviews, service: new UserAdminService(users, reviews) };
 }
 
 describe('UserAdminService', () => {
@@ -46,11 +44,9 @@ describe('UserAdminService', () => {
   });
 
   it("tarix: parol yo'q, faqat o'sha foydalanuvchining yozuvlari so'raladi", async () => {
-    const { users, orders, rentals, reviews, service } = setup();
+    const { users, reviews, service } = setup();
     await service.history(2);
     expect(users.findOne.mock.calls[0][0].select).not.toContain('password');
-    expect(orders.find.mock.calls[0][0].where).toEqual({ userId: 2 });
-    expect(rentals.find.mock.calls[0][0].where).toEqual({ userId: 2 });
     expect(reviews.find.mock.calls[0][0].where).toEqual({ userId: 2 });
   });
 });

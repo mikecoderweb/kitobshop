@@ -22,7 +22,7 @@ export function configureApp(app: NestExpressApplication) {
 
   const config = new DocumentBuilder()
     .setTitle('KitobShop API')
-    .setDescription('Onlayn kitob do\'koni: admin kitob qo\'shadi, mijoz ko\'radi va buyurtma beradi')
+    .setDescription('Onlayn kitob do\'koni: admin kitob qo\'shadi, akkaunt ochgan foydalanuvchi o\'qiydi')
     .setVersion('1.0')
     .addBearerAuth()
     .build();

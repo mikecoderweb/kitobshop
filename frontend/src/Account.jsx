@@ -4,7 +4,7 @@ import Cover from './Cover.jsx';
 import { Icon } from './Shell.jsx';
 import DigitalReader from './DigitalReader.jsx';
 import { getUiLang, t, useUiLang } from './i18n.js';
-import { progressOf } from './reader-prefs.js';
+import { progressOf, recentIds } from './reader-prefs.js';
 import { LISTS, applyServerLists, listOf, loadLists, toggleList } from './shelf-lists.js';
 import { pullLists, pushList } from './reading-sync.js';
 import { currentStreak, daysThisMonth, loadDays } from './streak.js';
@@ -15,12 +15,16 @@ import { StarInput, StarRating } from './Stars.jsx';
 const TABS = [
   ['dashboard', 'Boshqaruv paneli'],
   ['profile', 'Profil'],
-  ['rentals', 'Ijaralarim'],
-  ['orders', 'Buyurtmalarim'],
+  ['orders', 'Mening kitoblarim'],
   ['reviews', 'Sharhlarim'],
   ['wishlist', 'Saqlanganlar'],
   ['notifications', 'Bildirishnomalar'],
 ];
+/** O'qilgan (yaqinda) va to'plamlarga qo'shilgan kitob id'lari, takrorsiz */
+const myBookIds = () => {
+  const l = loadLists();
+  return [...new Set([...recentIds(500), ...l.later, ...l.done])];
+};
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 const LOCALE = { uz: 'uz-UZ', ru: 'ru-RU', en: 'en-GB' };
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString(LOCALE[getUiLang()] || 'uz-UZ') : '');
@@ -48,8 +52,7 @@ export default function Account({ tab: tabProp, setTab: setTabProp, embedded = f
       )}
       {tab === 'dashboard' && <Dashboard onNavigate={setTab} />}
       {tab === 'profile' && <Profile />}
-      {tab === 'rentals' && <Rentals />}
-      {tab === 'orders' && <Orders />}
+      {tab === 'orders' && <MyBooks />}
       {tab === 'reviews' && <MyReviews />}
       {tab === 'wishlist' && <Wishlist />}
       {tab === 'notifications' && <Notifications />}
@@ -60,39 +63,26 @@ export default function Account({ tab: tabProp, setTab: setTabProp, embedded = f
 function Dashboard({ onNavigate }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
-  const [extra, setExtra] = useState({ purchased: 0, rentals: 0, reviews: 0, active: [] });
+  const [extra, setExtra] = useState({ mine: 0, reviews: 0, active: [] });
   const [featured, setFeatured] = useState([]);
 
   useEffect(() => {
     api('/dashboard').then(setD).catch((e) => setErr(e.message));
     api('/book/featured').then(setFeatured).catch(() => {});
     Promise.all([
-      api('/order/mine').catch(() => []),
-      api('/rental/mine').catch(() => []),
+      api('/book').catch(() => []),
       api('/review/mine').catch(() => []),
-    ]).then(([o, r, rv]) => {
-      const active = r.filter((x) => x.status === 'active' || x.status === 'overdue');
-      setExtra({
-        purchased: o.filter((x) => x.paymentStatus === 'paid' && x.status !== 'cancelled').length,
-        rentals: active.length,
-        reviews: rv.length,
-        active,
-      });
+    ]).then(([books, rv]) => {
+      const mine = myBookIds().map((id) => books.find((b) => b.id === id)).filter(Boolean);
+      setExtra({ mine: mine.length, reviews: rv.length, active: mine });
     });
   }, []);
 
   if (err) return <p className="err" role="alert">{err}</p>;
   if (!d) return <p className="msg" aria-busy="true">{t("Yuklanmoqda…")}</p>;
   const name = d.profile.firstName || d.profile.username;
-  const progress = (r) => {
-    const start = new Date(r.startAt).getTime();
-    const due = new Date(r.dueAt).getTime();
-    if (!start || !due || due <= start) return 0;
-    return Math.max(0, Math.min(100, Math.round(((Date.now() - start) / (due - start)) * 100)));
-  };
   const cards = [
-    ['orders', 'Sotib olingan kitoblar', extra.purchased, 'cart', 'violet'],
-    ['rentals', 'Faol ijaralar', extra.rentals, 'cal', 'green'],
+    ['orders', 'Mening kitoblarim', extra.mine, 'book', 'violet'],
     ['wishlist', 'Saqlangan kitoblar', d.stats.wishlistCount, 'heart', 'blue'],
     ['reviews', 'Sharhlar', extra.reviews, 'star', 'amber'],
   ];
@@ -122,16 +112,15 @@ function Dashboard({ onNavigate }) {
       <div className="grid2">
         <section className="panel">
           <div className="sec-head slim"><h3>{t("Hozir o'qilmoqda")}</h3>
-            <button type="button" className="btn link" onClick={() => onNavigate('rentals')}>{t("Hammasi")} <Icon name="arrow" size={14} /></button></div>
-          {extra.active.length === 0 ? <p className="msg">{t("Faol ijara yo'q. Do'kondan kitob ijaraga oling.")}</p> : (
+            <button type="button" className="btn link" onClick={() => onNavigate('orders')}>{t("Hammasi")} <Icon name="arrow" size={14} /></button></div>
+          {extra.active.length === 0 ? <p className="msg">{t("Hali kitob o'qimadingiz. Do'konda istalgan kitobni oching va o'qing.")}</p> : (
             <ul className="reading">
-              {extra.active.slice(0, 2).map((r) => (
-                <li key={r.id}>
-                  <div className="mini-cover"><Cover book={r.book} /></div>
+              {extra.active.slice(0, 2).map((b) => (
+                <li key={b.id}>
+                  <div className="mini-cover"><Cover book={b} /></div>
                   <div className="reading-body">
-                    <strong>{r.book?.title}</strong>
-                    <small>{r.book?.author} · muddat: {fmtDate(r.dueAt)}</small>
-                    <div className="bar-row"><div className="progress" role="progressbar" aria-valuenow={progress(r)} aria-valuemin="0" aria-valuemax="100"><i style={{ width: `${progress(r)}%` }} /></div><b>{progress(r)}%</b></div>
+                    <strong>{b.title}</strong>
+                    <small>{b.author}</small>
                   </div>
                 </li>
               ))}
@@ -354,67 +343,8 @@ function Notifications() {
   );
 }
 
-const RENTAL_LABEL = {
-  pending: "To'lov tasdiqlanishi kutilmoqda",
-  active: 'Faol',
-  overdue: "Muddati o'tgan",
-  returned: 'Qaytarilgan',
-  cancelled: 'Bekor qilingan',
-};
-const ORDER_LABEL = { new: 'Yangi', confirmed: 'Tasdiqlangan', cancelled: 'Bekor qilingan' };
-const PAYMENT_LABEL = { unpaid: "To'lanmagan", paid: "To'langan", refunded: 'Qaytarilgan' };
 
-function Rentals() {
-  const [items, setItems] = useState(null);
-  const [err, setErr] = useState('');
-  useEffect(() => { api('/rental/mine').then(setItems).catch((e) => setErr(e.message)); }, []);
-
-  const cancel = async (id) => {
-    try {
-      const updated = await api(`/rental/${id}/cancel`, { method: 'POST' });
-      setItems((list) => list.map((r) => (r.id === id ? { ...r, ...updated } : r)));
-    } catch (e) { setErr(e.message); }
-  };
-
-  if (err) return <p className="err" role="alert">{err}</p>;
-  if (!items) return <p className="msg" aria-busy="true">{t("Yuklanmoqda…")}</p>;
-  if (items.length === 0) return <p className="msg">{t("Ijaralar yo'q.")}</p>;
-  const onShelf = items.filter((r) => r.status === 'active' && r.book).map((r) => ({
-    id: r.id, book: r.book, quantity: 1,
-    badge: r.remainingDays != null ? `${r.remainingDays} ${t('kun')}` : '',
-  }));
-  return (
-    <>
-    {onShelf.length > 0 && (
-      <>
-        <h2>{t("Ijara javonim")}</h2>
-        <Bookshelf books={onShelf} readonly label={t("Ijara javonim")} />
-      </>
-    )}
-    <ul className="plain">
-      {items.map((r) => (
-        <li key={r.id} className="panel">
-          <div className="row">
-            <h3>{r.book.title}</h3>
-            <span className={`badge ${r.status}`}>{RENTAL_LABEL[r.status] ?? r.status}</span>
-          </div>
-          <small>{r.days} kun</small>
-          {r.startAt && <p><small>Boshlangan: {fmtDate(r.startAt)} · Muddati: {fmtDate(r.dueAt)}</small></p>}
-          {r.remainingDays !== null && r.remainingDays !== undefined && r.status === 'active' && (
-            <p><strong>Qolgan kunlar: {r.remainingDays}</strong></p>
-          )}
-          {r.status === 'pending' && (
-            <button type="button" className="btn danger" onClick={() => cancel(r.id)}>{t("Bekor qilish")}</button>
-          )}
-          {r.status === 'active' && <ExtendControl rental={r} />}
-        </li>
-      ))}
-    </ul>
-    </>
-  );
-}
-
-/** Kitob javoni: sotib olingan kitoblar yog'och javonda muqovasi bilan turadi. Bosilsa "o'qish stoli" ochiladi. */
+/** Kitob javoni: o'qigan kitoblaringiz yog'och javonda muqovasi bilan turadi. Bosilsa "o'qish stoli" ochiladi. */
 const ACTION = { audiobook: ["Tinglash", 'acc.listen'], ebook: ["O'qish", 'acc.read'], interactive: ["O'qish", 'acc.read'] };
 const heightOf = (id) => 94 + ((id * 37) % 7); // 94–100%: kitoblar bir xil bo'lmasin
 
@@ -422,7 +352,7 @@ function Bookshelf({ books, openId, onPick = () => {}, readonly = false, label }
   useUiLang();
   return (
     <div className="bookcase" role="region" aria-label={label || t("Kitob javonim")}>
-      {books.length === 0 && <p className="shelf-empty">{t('acc.none', "Hali sotib olingan kitob yo'q.")}</p>}
+      {books.length === 0 && <p className="shelf-empty">{t('acc.none', "Hali kitob o'qimadingiz.")}</p>}
       <ul className="plain shelf">
         {books.map(({ id, book, quantity, badge }) => {
           const digital = isDigitalBook(book);
@@ -481,7 +411,6 @@ function ReadingDesk({ entry, onClose, onListChange }) {
           <p>{book.author}</p>
           <small>{quantity} dona · {fmtDate(createdAt)}</small>
           {digital && progressOf(book) && <small className="desk-prog">{t("Davom ettirish")}: {progressOf(book).detail}</small>}
-          {!digital && <p className="desk-note">{t("Qog'oz kitob: buyurtmangiz bo'yicha yetkaziladi.")}</p>}
         </div>
         <div className="desk-actions">
           {Object.entries(LISTS).map(([k, name]) => (
@@ -507,7 +436,7 @@ function StreakBadge() {
   );
 }
 
-function Orders() {
+function MyBooks() {
   useUiLang();
   const [items, setItems] = useState(null);
   const [err, setErr] = useState('');
@@ -522,22 +451,18 @@ function Orders() {
     });
   }, []);
   const setShelfPref = (patch) => setShelf((s) => { const n = { ...s, ...patch }; saveShelfPrefs(n); return n; });
-  useEffect(() => { api('/order/mine').then(setItems).catch((e) => setErr(e.message)); }, []);
+  useEffect(() => { api('/book').then(setItems).catch((e) => setErr(e.message)); }, []);
 
   if (err) return <p className="err" role="alert">{err}</p>;
   if (!items) return <p className="msg" aria-busy="true">{t("Yuklanmoqda…")}</p>;
 
-  // Faqat to'langan buyurtmalar "sotib olingan kitob" hisoblanadi. Bir kitob bir marta (dona soni qo'shiladi).
-  const purchased = [];
-  items.filter((o) => o.paymentStatus === 'paid' && o.status !== 'cancelled' && o.book).forEach((o) => {
-    const ex = purchased.find((x) => x.book.id === o.book.id);
-    if (ex) ex.quantity += o.quantity;
-    else purchased.push({ id: o.id, book: o.book, quantity: o.quantity, createdAt: o.createdAt });
-  });
+  // Javon: o'qilgan yoki to'plamga qo'shilgan kitoblar (akkaunt ochgan har kim o'qiy oladi)
+  const purchased = myBookIds().map((id) => items.find((b) => b.id === id)).filter(Boolean)
+    .map((book) => ({ id: book.id, book, quantity: 1, createdAt: null }));
   const picked = purchased.find((x) => x.book.id === openId) || null;
   return (
     <>
-      <h2>{t('acc.purchased', t("Sotib olingan kitoblar"))}</h2>
+      <h2>{t('acc.mine', t("Mening kitoblarim"))}</h2>
       <StreakBadge />
       {purchased.length > 1 && (
         <div className="shelf-tools">
@@ -559,61 +484,10 @@ function Orders() {
         </div>
       )}
       <Bookshelf books={arrangeShelf(purchased, shelf)} openId={openId} onPick={(id) => setOpenId(openId === id ? null : id)} />
+      {purchased.length === 0 && <p className="msg">{t("Hali kitob o'qimadingiz. Do'konda istalgan kitobni oching va o'qing.")}</p>}
       {purchased.length > 0 && (shelf.kind || shelf.list) && arrangeShelf(purchased, shelf).length === 0 && <p className="msg">{t("Bu turda kitob yo'q.")}</p>}
       {picked && <ReadingDesk entry={picked} onClose={() => setOpenId(null)} onListChange={() => setShelf((s) => ({ ...s }))} />}
-      <h2>{t('acc.history', t("Buyurtmalar tarixi"))}</h2>
-      {items.length === 0 ? <p className="msg">{t("Buyurtmalar yo'q.")}</p> : (
-        <ul className="plain">
-          {items.map((o) => (
-            <li key={o.id} className="panel">
-              <div className="row">
-                <strong>{o.book?.title}</strong>
-                <span className={`badge ${o.paymentStatus}`}>{PAYMENT_LABEL[o.paymentStatus] ?? o.paymentStatus}</span>
-              </div>
-              <small>{fmtDate(o.createdAt)} · {o.quantity} dona · {ORDER_LABEL[o.status] ?? o.status}</small>
-            </li>
-          ))}
-        </ul>
-      )}
     </>
-  );
-}
-
-/** Faol ijarani uzaytirish so'rovi (admin tasdiqlaydi) */
-function ExtendControl({ rental }) {
-  const [opts, setOpts] = useState([]);
-  const [optId, setOptId] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
-  const [err, setErr] = useState('');
-  const pending = (rental.extensions || []).some((e) => e.status === 'pending');
-
-  useEffect(() => {
-    api(`/rental/options?bookId=${rental.bookId}`)
-      .then((o) => { setOpts(o); setOptId(o[0]?.id ?? ''); })
-      .catch(() => {});
-  }, [rental.bookId]);
-
-  if (pending) return <p className="msg">{t("Uzaytirish so'rovi kutilmoqda.")}</p>;
-  if (opts.length === 0) return null;
-
-  const submit = async () => {
-    setBusy(true); setErr(''); setMsg('');
-    try {
-      await api(`/rental/${rental.id}/extend`, { method: 'POST', body: { optionId: Number(optId) } });
-      setMsg(t("So'rov yuborildi"));
-    } catch (e) { setErr(e.message); } finally { setBusy(false); }
-  };
-
-  return (
-    <div className="row">
-      <select aria-label={t("Uzaytirish muddati")} value={optId} onChange={(e) => setOptId(e.target.value)}>
-        {opts.map((o) => <option key={o.id} value={o.id}>+{o.days} kun</option>)}
-      </select>
-      <button type="button" className="btn ghost" disabled={busy || !optId} onClick={submit}>{t("Uzaytirish")}</button>
-      {msg && <small role="status">{msg}</small>}
-      {err && <small className="err" role="alert">{err}</small>}
-    </div>
   );
 }
 
